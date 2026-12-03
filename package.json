@@ -1,0 +1,9 @@
+{
+  "name": "final-lap",
+  "version": "1.0.0",
+  "description": "赤焰 · 最后一圈 Red Blaze: Final Lap — a stock-car racing game in one HTML file. Every picture and sound is made by code.",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "build": "node build.js", "start": "node build.js && node tools/serve.js", "shot": "node tools/shot.js" },
+  "engines": { "node": ">=18" }
+}
