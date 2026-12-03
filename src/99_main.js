@@ -3,6 +3,8 @@ const App = (() => {
   const A = { state: 'boot', quality: 2, time: 0, cam: 0, shake: 0, flash: 0, cheer: 0, attract: false, opts: null };
   let gl, canvas, P = {}, W = {}, carMesh = [], wheelMesh, atlas, crowdMesh, partMesh, blobMesh, lampR, lampG, shadowRT, shadowSize = 2048;
   let eye = [0, 30, -60], at = [0, 0, 0], upV = [0, 1, 0], fov = 60, camDir = [0, 0, 1], tv = { s: 0, side: 1, t: 0 }, orbit = 0;
+  const garage = { yaw: 0.85, pitch: 0.26, dist: 7.4, auto: true, dragging: false, lastX: 0, lastY: 0 };
+  A.garage = garage; // exposed for HUD / tests
   let VP = M4.ident(), lightVP = M4.ident();
   const ID = M4.ident();
   let autoQ = true, slow = 0;
@@ -24,10 +26,29 @@ const App = (() => {
     { const b = MB(); b.cyl(0, -0.35, 0, 0.35, 0.35, 0.7, [1, 0.08, 0.04, 2.6], 10); lampR = b.mesh(); const c = MB(); c.cyl(0, -0.35, 0, 0.35, 0.35, 0.7, [0.1, 1, 0.3, 2.6], 10); lampG = c.mesh(); }
     setShadow();
     UI.init(A);
+    // garage orbit: drag anywhere on the canvas (HUD buttons still receive their own clicks)
+    canvas.addEventListener('pointerdown', e => {
+      if (A.state !== 'garage') return;
+      garage.dragging = true; garage.auto = false; garage.lastX = e.clientX; garage.lastY = e.clientY;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (A.state !== 'garage' || !garage.dragging) return;
+      garage.yaw -= (e.clientX - garage.lastX) * 0.008;
+      garage.pitch = clamp(garage.pitch + (e.clientY - garage.lastY) * 0.004, -0.05, 0.55);
+      garage.lastX = e.clientX; garage.lastY = e.clientY;
+    });
+    const endDrag = e => { if (!garage.dragging) return; garage.dragging = false; garage.auto = true; };
+    canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('wheel', e => {
+      if (A.state !== 'garage') return; e.preventDefault();
+      garage.dist = clamp(garage.dist + e.deltaY * 0.008, 4.5, 14); garage.auto = true;
+    }, { passive: false });
     Input.on.pause = () => A.state === 'race' ? A.pause() : A.state === 'pause' ? A.resume() : 0;
     Input.on.cam = () => { if (A.state === 'race') { A.cam = (A.cam + 1) % 3; UI.msg(T('c' + A.cam)); } };
     Input.on.restart = () => { if (A.state === 'race' || A.state === 'results') A.restart(); };
     Input.on.ok = () => { if (A.state === 'results') A.restart(); };
+    Input.on.any = () => { };
     const wake = () => { Sound.start(); if (Sound.on && !Music.playing) Music.play(A.state === 'race' ? 1 : 0.2, Music.lead); };
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);
     document.addEventListener('visibilitychange', () => { if (document.hidden && A.state === 'race') A.pause(); });
@@ -58,16 +79,36 @@ const App = (() => {
   }
   // ---- states
   A.preview = function (i) { if (W.id === i) return; UI.boot(true, T('loading')); setTimeout(() => { loadTrack(i); attract(); UI.boot(false); }, 40); };
-  A.toTitle = function () { attract(); UI.show('title'); };
+  A.toTitle = function () { A.freeCam = null; attract(); UI.show('title'); };
   function attract() {
     A.state = 'title'; A.attract = true;
-    Race.setup({ track: W.id, laps: 999, diff: 1, trial: false, paint: UI.opts.paint }); Race.count = 0.01;
+    Race.setup({ track: W.id, laps: 999, diff: 1, trial: false, paint: UI.opts.paint, car: UI.opts.car }); Race.count = 0.01;
     const p = Cars.player; p.isPlayer = false; p.ai = { skill: 0.93, band: 0, power: 1, off: 0, wobble: 0.2, pref: 1, passSide: 0, passT: 0 };
     for (const c of Cars.list) { c.vx = 40; c.prog += 300; c.s = Track.mod(c.s + 300); }
     tv.t = 0; if (Sound.on) Music.play(0.2, false); Music.level = 0.2; Music.lead = false;
   };
+  // Fast & Furious style showroom: one car on the start straight, camera orbits 360°
+  A.openGarage = function (opts) {
+    A.attract = false; A.freeCam = null; Sound.start();
+    const go = () => {
+      loadTrack(opts.track | 0); FX.clear();
+      Race.setup(Object.assign({}, opts, { trial: true, laps: 3 })); // solo showcase
+      const p = Cars.player; p.s = 12; p.prog = 12; p.d = 0; p.vx = p.vy = p.r = 0; p.psi = 0; p.steer = 0; Cars.pose(p, 0.016);
+      Cars.list = [p]; Race.order = [p];
+      garage.yaw = Math.PI - 0.7; garage.pitch = 0.16; garage.dist = 6.9; garage.auto = true; garage.dragging = false; // open on a hero front 3/4
+      A.state = 'garage'; A.shake = 0; A.flash = 0; Music.play(0.35, false); Music.level = 0.35; UI.boot(false);
+    };
+    if (W.id === (opts.track | 0)) go(); else { UI.boot(true, T('loading')); setTimeout(go, 50); }
+  };
+  A.setGarageCar = function (i) {
+    if (A.state !== 'garage' || !Cars.player) return;
+    const R0 = ROSTER[clamp(i, 0, ROSTER.length - 1)], c = Cars.player;
+    c.paint = R0.paint; c.num = R0.num; c.kind = R0.kind; c.style = R0.style; c.name = T('car' + clamp(i, 0, ROSTER.length - 1));
+    garage.yaw = Math.PI - 0.7; garage.pitch = 0.14; garage.dist = 6.8; // front 3/4 hero, then auto-orbit
+    garage.auto = true;
+  };
   A.startRace = function (opts, instant) {
-    A.opts = opts; Sound.start();
+    A.opts = opts; Sound.start(); A.freeCam = null;
     const go = () => {
       loadTrack(opts.track); A.attract = false; FX.clear();
       Race.setup(opts); A.state = 'race'; A.shake = 0; A.flash = 0; A.cheer = 0; A.resT = 0; orbit = 0;
@@ -93,6 +134,12 @@ const App = (() => {
     render(running ? dt : 0);
   }
   function step(dt) {
+    if (A.state === 'garage') {
+      if (garage.auto && !garage.dragging) garage.yaw += dt * 0.38;
+      const p = Cars.player; if (p) { p.vx = p.vy = p.r = 0; p.wheel += dt * 1.2; Cars.pose(p, dt); }
+      Sound.update(p, Cars.list, eye, { attract: true, crowd: 0.15, cheer: 0, silent: false });
+      return;
+    }
     const inp = Input.poll(), H = 1 / 120; acc += dt; let n = 0;
     while (acc >= H && n++ < 8) { acc -= H; Race.step(H, inp); }
     if (acc > H) acc = 0;
@@ -130,6 +177,19 @@ const App = (() => {
   function camera(dt) {
     const p = Cars.player; if (!p) return;
     if (A.freeCam) { eye = A.freeCam.e; at = A.freeCam.a; fov = A.freeCam.f; upV = [0, 1, 0]; return; }
+    if (A.state === 'garage') {
+      // orbit in the car's frame: yaw 0 = behind the tail, yaw π = face-on (eyes)
+      const cy = Math.cos(garage.yaw), sy = Math.sin(garage.yaw), cp = Math.cos(garage.pitch), sp = Math.sin(garage.pitch);
+      const focus = [p.pos[0] + p.up[0] * 0.55, p.pos[1] + p.up[1] * 0.55, p.pos[2] + p.up[2] * 0.55];
+      const back = [-p.fwd[0], -p.fwd[1], -p.fwd[2]], right = p.left;
+      const dir = V3.norm([
+        back[0] * cy * cp + right[0] * sy * cp + 0 * sp,
+        back[1] * cy * cp + right[1] * sy * cp + 1 * sp,
+        back[2] * cy * cp + right[2] * sy * cp + 0 * sp,
+      ]);
+      eye = V3.madd(focus, dir, garage.dist);
+      at = focus; upV = [0, 1, 0]; fov = 36; return;
+    }
     const f = Track.frame(p.s), sp = Math.abs(p.vx), k = sp / 90;
     if (A.attract) {
       const lead = Race.order[Math.min(2, Race.order.length - 1)]; tv.t -= dt;
@@ -172,7 +232,7 @@ const App = (() => {
   function drawCars(pr, shadow) {
     for (const c of Cars.list) {
       if (!shadow) { if (V3.len(V3.sub(c.pos, eye)) > 600) continue;
-        pr.u('uPaintA', c.paint[0]).u('uPaintB', c.paint[1]).u('uPaintC', c.paint[2]).u('uStyle', c.style).u('uNum', c.num).u('uBrake', c.brk > 0.3 && c.vx > 2 ? 1 : 0).u('uHead', Track.def.env.night ? 1 : 0.12).u('uBoost', c.boosting ? 1 : 0).u('uKind', c.kind).u('uSpin', smooth(12, 45, Math.abs(c.vx))); }
+        pr.u('uPaintA', c.paint[0]).u('uPaintB', c.paint[1]).u('uPaintC', c.paint[2]).u('uStyle', c.style).u('uNum', c.num).u('uBrake', c.brk > 0.3 && c.vx > 2 ? 1 : 0).u('uHead', A.state === 'garage' ? 1 : (Track.def.env.night ? 1 : 0.35)).u('uBoost', c.boosting ? 1 : 0).u('uKind', c.kind).u('uSpin', smooth(12, 45, Math.abs(c.vx))); }
       pr.u('uModel', c.M); GL.draw(carMesh[c.kind]);
       for (let w = 0; w < 4; w++) {
         const left = w % 2 === 0, front = w < 2, st = front ? -c.steer * 0.36 : 0;
@@ -194,7 +254,7 @@ const App = (() => {
     const fwdV = V3.norm(V3.sub(at, eye));
     // shadow map: an orthographic box round the ground ahead of the lens, snapped to its own texels so the edges do not crawl
     {
-      const R = A.attract ? 90 : 62, D = env.look === 0 ? 900 : 320, focus = V3.madd(eye, [fwdV[0], 0, fwdV[2]], R * 0.72);
+      const R = A.state === 'garage' ? 18 : A.attract ? 90 : 62, D = env.look === 0 ? 900 : 320, focus = A.state === 'garage' && Cars.player ? Cars.player.pos.slice() : V3.madd(eye, [fwdV[0], 0, fwdV[2]], R * 0.72);
       const lv = M4.lookAt(V3.madd(focus, W.sun, D), focus, Math.abs(W.sun[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0]), lp = M4.ortho(-R, R, -R, R, 1, D * 2);
       lightVP = M4.mul(lp, lv); const half = shadowSize / 2, ox = lightVP[12] * half, oy = lightVP[13] * half;
       lightVP[12] += (Math.round(ox) - ox) / half; lightVP[13] += (Math.round(oy) - oy) / half;
@@ -243,8 +303,8 @@ const App = (() => {
     let sunS = [0, 0, 0, w / h];
     if (!env.night) { const sp = M4.xform(VP, V3.madd(eye, W.sun, 1000)); if (sp[3] > 0) { const x = sp[0] / sp[3], y = sp[1] / sp[3]; const vis = smooth(1.25, 0.8, Math.max(Math.abs(x), Math.abs(y))); sunS = [x * 0.5 + 0.5, y * 0.5 + 0.5, vis, w / h]; } }
     const p = Cars.player, sp = p ? Math.abs(p.vx) : 0;
-    Post.run({ exposure: env.exposure, speed: A.attract || A.state === 'pause' ? 0 : smooth(45, 100, sp) * (A.cam === 2 ? 0.7 : 1), time: A.time, turbo: p && p.boosting && !A.attract ? 1 : 0,
-      bloom: env.city ? 0.22 : env.night ? 0.16 : 0.11, vignette: 0.55, flash: A.flash, sat: 1.12, sun: sunS });
+    Post.run({ exposure: env.exposure * (A.state === 'garage' ? 1.18 : 1), speed: A.attract || A.state === 'pause' || A.state === 'garage' ? 0 : smooth(45, 100, sp) * (A.cam === 2 ? 0.7 : 1), time: A.time, turbo: p && p.boosting && !A.attract ? 1 : 0,
+      bloom: A.state === 'garage' ? 0.28 : env.city ? 0.22 : env.night ? 0.16 : 0.11, vignette: A.state === 'garage' ? 0.58 : 0.55, flash: A.flash, sat: A.state === 'garage' ? 1.28 : 1.12, sun: sunS });
   }
   // ---- for scripts and tests: window.__race
   window.__race = { A, Cars, Race, Track, FX, get eye() { return eye; }, sim(sec, fn) { const H = 1 / 120; for (let t = 0; t < sec; t += H) { const i = fn ? fn(Cars.player, t) : { thr: 1, brk: 0, steer: 0, drift: false, boost: false }; Race.step(H, i); Cars.events.length = 0; } },

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------- ui: title, garage, HUD, pause, results
 const UI = (() => {
-  const U = { cur: '', opts: { track: 3, diff: 1, laps: 3, paint: 0 }, outlines: [], app: null };
+  const U = { cur: '', opts: { track: 0, diff: 1, laps: 3, paint: 0, car: 0 }, outlines: [], app: null, trial: false };
   const $ = id => document.getElementById(id), el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
   try { Object.assign(U.opts, JSON.parse(localStorage.getItem('fl.opts') || '{}')); } catch (e) { }
   const save = () => { try { localStorage.setItem('fl.opts', JSON.stringify(U.opts)); } catch (e) { } };
   const LAYERS = ['title', 'setup', 'pause', 'results', 'info', 'hud', 'boot'];
-  U.show = function (...names) { for (const l of LAYERS) $(l).classList.toggle('on', names.includes(l)); U.cur = names[0] || ''; };
+  U.show = function (...names) { for (const l of LAYERS) $(l).classList.toggle('on', names.includes(l)); U.cur = names[0] || ''; $('setup').classList.toggle('garage-ui', names.includes('setup')); };
   U.boot = function (on, text) { $('boot').classList.toggle('on', on); if (text) $('bootT').textContent = text; };
   const css = c => 'rgb(' + c.map(x => Math.round(Math.pow(clamp(x, 0, 1), 1 / 2.2) * 255)).join(',') + ')';
   U.css = css;
@@ -27,25 +27,56 @@ const UI = (() => {
     m.appendChild(btn(T('help'), '', () => U.help('title')));
     m.appendChild(btn(T('settings'), '', () => U.settings('title')));
   };
-  // ---- garage: pick the track, the field, the paint
+  // ---- 3D garage HUD (Fast & Furious style): live WebGL car + orbit drag, thin chrome overlay
   U.setup = function (trial) {
-    const c = $('setupCard'), o = U.opts; c.innerHTML = '';
-    c.appendChild(el('h2', '', trial ? T('trial') : T('start')));
-    const row = (label, node) => { const r = el('div', 'row'); r.appendChild(el('label', '', label)); r.appendChild(node); c.appendChild(r); return r; };
-    const tr = el('div', 'tracks');
-    TRACKS.forEach((d, i) => {
-      const b = el('button', 'tk' + (o.track === i ? ' on' : '')); let best = 0; try { best = +localStorage.getItem('fl.best.' + d.id) || 0; } catch (e) { }
-      b.innerHTML = '<svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet"><path d="' + (U.outlines[i] || '') + '"/></svg><b>' + T('t' + i) + '</b><span>' + T('t' + i + 's') + '</span>' + (best ? '<em>' + fmtTime(best) + '</em>' : '');
-      b.addEventListener('click', () => { o.track = i; save(); U.setup(trial); U.app.preview(i); }); tr.appendChild(b);
-    });
-    row(T('track'), tr);
-    const chips = (vals, cur, lab, set) => { const w = el('div', 'chips'); vals.forEach((v, i) => { const b = el('button', 'chip' + (cur === v ? ' on' : ''), lab(v, i)); b.addEventListener('click', () => { set(v); save(); U.setup(trial); }); w.appendChild(b); }); return w; };
-    if (!trial) row(T('diff'), chips([0, 1, 2], o.diff, v => T('d' + v), v => o.diff = v));
-    row(T('laps'), chips([2, 3, 5], o.laps, v => v, v => o.laps = v));
-    const sw = el('div', 'chips'); LIVERY.forEach((p, i) => { const b = el('button', 'sw' + (o.paint === i ? ' on' : '')); b.style.background = 'linear-gradient(115deg,' + css(p[0]) + ' 0 58%,' + css(p[1]) + ' 58% 100%)'; b.addEventListener('click', () => { o.paint = i; save(); U.setup(trial); }); sw.appendChild(b); });
-    row(T('paint'), sw);
-    const a = el('div', 'acts'); a.appendChild(btn(T('go'), 'btn pri', () => U.app.startRace(Object.assign({}, o, { trial })))); a.appendChild(btn(T('back'), 'btn', () => U.show('title'))); c.appendChild(a);
+    U.trial = !!trial;
+    const o = U.opts; if (o.car == null) o.car = 0;
+    U.app.openGarage(Object.assign({}, o, { trial: false })); // showcase always solo; real trial flag applied on GO
+    U.refreshGarage();
     U.show('setup');
+  };
+  U.refreshGarage = function () {
+    const c = $('setupCard'), o = U.opts, i = clamp(o.car | 0, 0, ROSTER.length - 1); c.innerHTML = '';
+    const top = el('div', 'gTop');
+    top.appendChild(el('div', 'gHint', T('garageHint')));
+    const nav = el('div', 'gNav');
+    nav.appendChild(btn('‹', '', () => U.cycleCar(-1)));
+    nav.appendChild(btn('›', '', () => U.cycleCar(1)));
+    top.appendChild(nav); c.appendChild(top);
+    c.appendChild(el('div', 'gStage'));
+    const bottom = el('div', 'gBottom');
+    bottom.appendChild(el('div', 'gName', T('car' + i) + '<small>' + T('car' + i + 's') + ' · ' + T('garageDrag') + '</small>'));
+    const dots = el('div', 'gDots');
+    ROSTER.forEach((r, k) => {
+      const d = el('button', 'gDot' + (k === i ? ' on' : '')); d.style.background = css(r.paint[0]); d.title = T('car' + k);
+      d.addEventListener('click', () => { o.car = k; o.paint = k; save(); U.app.setGarageCar(k); U.refreshGarage(); });
+      dots.appendChild(d);
+    });
+    bottom.appendChild(dots);
+    const tr = el('div', 'gRow'); tr.appendChild(el('label', '', T('track')));
+    const tracks = el('div', 'gTracks');
+    TRACKS.forEach((d, ti) => {
+      const b = el('button', (o.track === ti ? 'on' : ''), T('t' + ti));
+      b.addEventListener('click', () => { o.track = ti; save(); U.app.openGarage(Object.assign({}, o, { trial: false })); U.refreshGarage(); });
+      tracks.appendChild(b);
+    });
+    tr.appendChild(tracks); bottom.appendChild(tr);
+    const row2 = el('div', 'gRow');
+    if (!U.trial) {
+      row2.appendChild(el('label', '', T('diff')));
+      [0, 1, 2].forEach(v => { const b = el('button', 'chip' + (o.diff === v ? ' on' : ''), T('d' + v)); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (o.diff === v) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', () => { o.diff = v; save(); U.refreshGarage(); }); row2.appendChild(b); });
+    }
+    row2.appendChild(el('label', '', T('laps')));
+    [2, 3, 5].forEach(v => { const b = el('button', 'chip' + (o.laps === v ? ' on' : ''), '' + v); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (o.laps === v) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', () => { o.laps = v; save(); U.refreshGarage(); }); row2.appendChild(b); });
+    bottom.appendChild(row2);
+    const acts = el('div', 'gActs');
+    acts.appendChild(btn(T('go'), 'btn pri', () => U.app.startRace(Object.assign({}, o, { trial: U.trial }))));
+    acts.appendChild(btn(T('back'), 'btn', () => U.app.toTitle()));
+    bottom.appendChild(acts); c.appendChild(bottom);
+  };
+  U.cycleCar = function (dir) {
+    const o = U.opts, n = ROSTER.length; o.car = (o.car + dir + n) % n; o.paint = o.car; save();
+    U.app.setGarageCar(o.car); U.refreshGarage();
   };
   U.help = function (back) {
     const c = $('infoCard'); c.innerHTML = ''; c.appendChild(el('h2', '', T('help')));

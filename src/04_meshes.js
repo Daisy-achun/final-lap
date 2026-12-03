@@ -80,10 +80,16 @@ const Meshes = (() => {
     } else if (look === 1) {
       h = -1.2 + Noise.fbm(x * 0.006, z * 0.006, 3) * 1.5 + smooth(500, 1200, Math.hypot(x, z)) * 30 * (0.6 + Noise.fbm(x * 0.002, z * 0.002, 4));
     } else {
-      const coast = x + Noise.fbm(x * 0.004 + 2, z * 0.004, 4) * 26 - 30;
-      const land = smooth(-45, 30, coast);
-      const hills = 15 + Noise.fbm(x * 0.0035, z * 0.0035, 5) * 26 + smooth(100, 900, x) * 60 * (0.5 + Noise.ridge(x * 0.0016, z * 0.0016, 4));
-      h = lerp(-9 + Noise.fbm(x * 0.02, z * 0.02, 2) * 2, hills, land * land * (3 - 2 * land));
+      // emerald bay: turquoise shore → flower meadows → towering alpine cliffs
+      const coast = x + Noise.fbm(x * 0.0038 + 2, z * 0.0038, 5) * 34 - 22;
+      const land = smooth(-55, 40, coast);
+      const ridge = Noise.ridge(x * 0.0011 + 1.2, z * 0.0011, 6);
+      const spire = Math.pow(smooth(0.55, 0.82, ridge), 1.6);
+      const hills = 22 + Noise.fbm(x * 0.0028, z * 0.0028, 6) * 36
+        + smooth(60, 1100, x) * 160 * (0.35 + ridge)
+        + smooth(350, 1600, Math.hypot(x - 220, z + 60)) * 120 * spire
+        + smooth(0.7, 0.92, ridge) * smooth(200, 900, x) * 80;
+      h = lerp(-12 + Noise.fbm(x * 0.018, z * 0.018, 2) * 2.5, hills, land * land * (3 - 2 * land));
     }
     if (nr) { const base = nr.y - 3.4, w = h < base ? smooth(Track.wallD + 14, Track.wallD + 42, dist) : smooth(Track.wallD + 15, Track.wallD + 80, dist); h = lerp(base, h, w); }
     return h;
@@ -155,6 +161,8 @@ const Meshes = (() => {
     };
     const L = K.len;
     if (def.oval) { stand(-250, 330, 1, 22, true); stand(L / 2 - 240, L / 2 + 240, 1, 16, true); stand(-150, 180, -1, 0, false); }
+    else if (env.town) { /* main-street town: no grandstands — cafés & mesas carry the vibe */ }
+    else if (env.look === 2) { stand(-55, 70, 1, 4, false); } // coastal scenic: tiny overlook only
     else { stand(-170, 200, 1, 14, true); stand(-120, 110, -1, 8, false); }
     // start gantry: two legs and a beam with the lights on it (the lights themselves are drawn by the game so they can switch)
     {
@@ -198,32 +206,113 @@ const Meshes = (() => {
     // plants and rocks
     const scatter = (count, fn) => { let made = 0, tries = 0; while (made < count && tries++ < count * 30) { const s = rnd() * L, side = rnd() < 0.5 ? -1 : 1, d = side * (wd + 22 + rnd() * rnd() * 190); const f = K.frame(s); const p = V3.madd(f.p, K.R[Math.floor(K.mod(s) / K.ds) % K.n], d); const nr = K.near(p[0], p[2]); if (!nr || nr.dist < wd + 19) continue; const y = M.terrainHeight(p[0], p[2]); if (fn(p[0], y, p[2])) made++; } };
     if (env.look === 0) {
-      scatter(260, (x, y, z) => {          // saguaro
+      scatter(200, (x, y, z) => {          // saguaro
         b.frame([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); const h = 3 + rnd() * 4, g = [0.13, 0.27, 0.11, 0.15];
         b.cyl(0, -0.3, 0, 0.36, 0.3, h, g, 7);
         for (let k = 0; k < 2; k++) if (rnd() < 0.75) { const a = rnd() * TAU, ax = Math.cos(a), az = Math.sin(a), ah = h * (0.35 + rnd() * 0.25); b.box(ax * 0.55, ah, az * 0.55, 0.3 + Math.abs(ax) * 0.8, 0.3, 0.3 + Math.abs(az) * 0.8, g); b.cyl(ax * 0.95, ah, az * 0.95, 0.2, 0.17, 1.2 + rnd() * 1.6, g, 6); }
         return true;
       });
-      scatter(220, (x, y, z) => {          // boulders
+      scatter(180, (x, y, z) => {          // boulders
         b.frame([x, y, z], V3.norm([1, 0, rnd() - 0.5]), [0, 1, 0], [0, 0, 1]); const s = 0.8 + rnd() * rnd() * 5; const c = [0.5 + rnd() * 0.12, 0.24 + rnd() * 0.06, 0.14, 0.05];
         b.cyl(0, -s * 0.3, 0, s * 1.0, s * 0.55, s * (0.7 + rnd() * 0.5), c, 6); return true;
       });
+      // desert main-street town: cafés, motels, gas pumps — original Route-66 vibe
+      if (env.town) {
+        const NEON = [[1, 0.2, 0.15], [1, 0.75, 0.15], [0.2, 0.7, 1], [0.95, 0.95, 0.9], [0.3, 0.9, 0.4]];
+        for (let s = 40; s < L; s += 38) {
+          const f = K.frame(s); if (Math.abs(f.k) > 0.008) continue;
+          for (const side of [1, -1]) {
+            if (rnd() < 0.28) continue;
+            const dep = 10 + rnd() * 8, w = 12 + rnd() * 10, hgt = 5 + rnd() * 6, d = side * (wd + 8 + dep / 2);
+            at(s, d, -0.4);
+            const wall = [0.78 + rnd() * 0.12, 0.55 + rnd() * 0.15, 0.35 + rnd() * 0.1, 0.15];
+            const roof = [0.55 + rnd() * 0.2, 0.18, 0.12, 0.2];
+            b.box(0, hgt / 2, 0, dep, hgt, w, wall, roof);
+            // porch / awning
+            b.box(-side * (dep / 2 + 0.8), hgt * 0.55, 0, 1.6, 0.25, w * 0.9, [0.9, 0.85, 0.7, 0.25]);
+            // neon sign
+            const nc = NEON[(rnd() * NEON.length) | 0];
+            b.box(-side * (dep / 2 + 0.2), hgt + 1.2, (rnd() - 0.5) * (w * 0.3), 0.25, 1.4 + rnd(), 4 + rnd() * 3, [nc[0], nc[1], nc[2], 1.9]);
+            // windows
+            for (let q = -w / 2 + 2; q < w / 2 - 2; q += 3.2) b.box(-side * (dep / 2 + 0.05), 2.2, q, 0.08, 1.6, 1.8, [0.2, 0.35, 0.45, 0.5]);
+          }
+        }
+        // water tower landmark
+        { const s = L * 0.22; at(s, -(wd + 55), 0);
+          b.cyl(0, 0, 0, 0.45, 0.45, 18, [0.45, 0.45, 0.48, 0.3], 6);
+          b.cyl(0, 16, 0, 5.5, 5.5, 6, [0.75, 0.12, 0.1, 0.35], 12);
+          b.cyl(0, 21.5, 0, 5.8, 0.2, 1.2, [0.2, 0.2, 0.22, 0.3], 10);
+        }
+        // twin gas pumps near start
+        at(25, wd + 12, 0);
+        for (const q of [-3, 3]) { b.box(q, 1.1, 0, 1.2, 2.2, 1.0, [0.85, 0.85, 0.88, 0.3]); b.box(q, 2.4, 0, 1.4, 0.35, 1.2, [0.9, 0.15, 0.1, 0.4]); }
+        b.box(0, 3.6, 0, 10, 0.2, 5, [0.9, 0.85, 0.7, 0.25]);
+        // courthouse / town-hall landmark on the main drag (original Route-66 silhouette)
+        { const s = L * 0.08; at(s, -(wd + 28), 0);
+          b.box(0, 4.5, 0, 14, 9, 22, [0.82, 0.72, 0.55, 0.2]);
+          b.box(0, 10.2, 0, 15, 1.2, 24, [0.55, 0.18, 0.12, 0.25]);
+          b.box(0, 12.5, 0, 6, 4.5, 6, [0.78, 0.68, 0.52, 0.2]);
+          b.cyl(0, 14.5, 0, 0.35, 0.35, 4.5, [0.35, 0.35, 0.38, 0.3], 6);
+          b.box(0, 19.2, 0, 2.2, 0.35, 3.6, [0.9, 0.15, 0.1, 0.5]);
+          for (const q of [-7, -3.5, 0, 3.5, 7]) b.box(-7.1, 3.2, q, 0.4, 5.5, 1.4, [0.92, 0.88, 0.75, 0.25]);
+        }
+        // soft red-rock mesas framing the valley
+        for (let m = 0; m < 6; m++) {
+          const ang = m / 6 * TAU + 0.3, rad = 220 + (m % 3) * 70;
+          const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad * 0.85;
+          const y = Math.max(M.terrainHeight(x, z), 2);
+          b.frame([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+          const rock = [0.72 + rnd() * 0.12, 0.32 + rnd() * 0.08, 0.16, 0.08], H = 28 + rnd() * 36, R = 18 + rnd() * 14;
+          b.cyl(0, -4, 0, R, R * 0.75, H * 0.45, rock, 8, false);
+          b.cyl(0, H * 0.35, 0, R * 0.7, R * 0.45, H * 0.4, rock, 8, false);
+          b.cyl(0, H * 0.7, 0, R * 0.4, R * 0.2, H * 0.25, rock, 7, false);
+        }
+      }
     } else if (env.look === 2) {
-      scatter(240, (x, y, z) => {          // palms
-        if (y < 3) return false; const h = 7 + rnd() * 5, lean = (rnd() - 0.5) * 0.5, la = rnd() * TAU, tr = [0.36, 0.27, 0.18, 0.05];
+      scatter(220, (x, y, z) => {          // palms near the water
+        if (y < 3 || y > 28) return false; const h = 7 + rnd() * 5, lean = (rnd() - 0.5) * 0.5, la = rnd() * TAU, tr = [0.36, 0.27, 0.18, 0.05];
         b.frame([x, y, z], [1, 0, 0], V3.norm([Math.cos(la) * lean, 1, Math.sin(la) * lean]), [0, 0, 1]);
         b.cyl(0, -0.5, 0, 0.3, 0.2, h + 0.5, tr, 6, false);
-        for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + rnd(), l = 3.2 + rnd() * 1.5, cx = Math.cos(a), cz = Math.sin(a), g = [0.12 + rnd() * 0.06, 0.34 + rnd() * 0.1, 0.1, 0.25];
+        for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + rnd(), l = 3.2 + rnd() * 1.5, cx = Math.cos(a), cz = Math.sin(a), g = [0.12 + rnd() * 0.06, 0.38 + rnd() * 0.12, 0.1, 0.25];
           const w = 0.55, px = -cz * w, pz = cx * w;
           b.quad([px, h, pz], [-px, h, -pz], [cx * l * 0.6 - px, h + 0.7, cz * l * 0.6 - pz], [cx * l * 0.6 + px, h + 0.7, cz * l * 0.6 + pz], g);
           b.quad([cx * l * 0.6 + px, h + 0.7, cz * l * 0.6 + pz], [cx * l * 0.6 - px, h + 0.7, cz * l * 0.6 - pz], [cx * l, h - 0.9, cz * l], [cx * l, h - 0.9, cz * l], g); }
         return true;
       });
-      // a lighthouse out on the point
+      scatter(180, (x, y, z) => {          // inland cypress / pine silhouettes
+        if (y < 18) return false; const h = 7 + rnd() * 10, g = [0.07 + rnd() * 0.05, 0.24 + rnd() * 0.12, 0.08, 0.2];
+        b.frame([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+        b.cyl(0, -0.4, 0, 0.22, 0.14, h * 0.45, [0.28, 0.18, 0.1, 0.05], 5, false);
+        for (let k = 0; k < 4; k++) b.cyl(0, h * (0.25 + k * 0.18), 0, 1.7 - k * 0.34, 0.2, h * 0.22, g, 6, false);
+        return true;
+      });
+      // sea arches / stack rocks out in the bay
+      for (let n = 0; n < 7; n++) {
+        const ang = n / 7 * TAU + 0.4, rad = 380 + (n % 3) * 90, x = -120 + Math.cos(ang) * rad, z = Math.sin(ang) * rad * 0.7;
+        const y = Math.max(M.terrainHeight(x, z), -2); if (y > 8) continue;
+        b.frame([x, Math.max(y, 0.2), z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+        const rock = [0.72 + rnd() * 0.1, 0.62 + rnd() * 0.08, 0.48, 0.08], H = 14 + rnd() * 18, R = 5 + rnd() * 4;
+        b.cyl(0, -2, 0, R, R * 0.7, H * 0.45, rock, 8, false);
+        b.cyl(0, H * 0.35, 0, R * 0.85, R * 0.55, H * 0.25, rock, 8, false);
+        if (rnd() < 0.55) { // arch opening
+          b.box(0, H * 0.55, 0, R * 1.6, H * 0.35, R * 0.55, rock);
+          b.cyl(-R * 0.7, H * 0.35, 0, R * 0.35, R * 0.3, H * 0.5, rock, 6, false);
+          b.cyl(R * 0.7, H * 0.35, 0, R * 0.35, R * 0.3, H * 0.5, rock, 6, false);
+        } else b.cyl(0, H * 0.55, 0, R * 0.5, R * 0.2, H * 0.45, rock, 7, false);
+      }
+      // waterfall ribbons on steep inland cliffs
+      for (let n = 0; n < 5; n++) {
+        const x = 420 + n * 70 + rnd() * 40, z = -180 + n * 110, y = M.terrainHeight(x, z);
+        if (y < 40) continue;
+        b.frame([x, y - 8, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+        b.box(0, -18, 0, 1.2 + rnd(), 42, 0.5, [0.55, 0.85, 1.0, 1.8]);
+        b.box(0.6, -36, 0, 3.5, 0.4, 3.5, [0.7, 0.9, 1.0, 1.4]);
+      }
+      // lighthouse on the point
       { let best = null; for (let i = 0; i < K.n; i += 10) { const p = K.P[i]; if (!best || p[0] < best[0]) best = p; }
-        const x = best[0] - 44, z = best[2] + 40, y = Math.max(M.terrainHeight(x, z), 1); b.frame([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
-        for (let k = 0; k < 5; k++) b.cyl(0, k * 5 - 1, 0, 3.2 - k * 0.35, 2.85 - k * 0.35, 5, k % 2 ? [0.8, 0.12, 0.1, 0.3] : [0.9, 0.9, 0.88, 0.3], 12, false);
-        b.cyl(0, 24, 0, 2.2, 2.2, 0.4, [0.15, 0.15, 0.17, 0.3], 12); b.cyl(0, 24.4, 0, 1.2, 1.2, 2.2, [1, 0.95, 0.7, 2.4], 8); b.cyl(0, 26.6, 0, 1.9, 0.1, 1.6, [0.15, 0.15, 0.17, 0.3], 12); }
+        const x = best[0] - 52, z = best[2] + 48, y = Math.max(M.terrainHeight(x, z), 1); b.frame([x, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+        for (let k = 0; k < 6; k++) b.cyl(0, k * 5.2 - 1, 0, 3.4 - k * 0.32, 3.0 - k * 0.32, 5.2, k % 2 ? [0.9, 0.16, 0.1, 0.3] : [0.96, 0.94, 0.9, 0.3], 12, false);
+        b.cyl(0, 30, 0, 2.3, 2.3, 0.45, [0.15, 0.15, 0.17, 0.3], 12); b.cyl(0, 30.45, 0, 1.25, 1.25, 2.4, [1, 0.95, 0.7, 2.6], 8); b.cyl(0, 32.8, 0, 2.0, 0.1, 1.7, [0.15, 0.15, 0.17, 0.3], 12); }
     }
     if (env.city) {
       const NEON = [[1, 0.1, 0.6], [0.1, 0.9, 1], [1, 0.75, 0.1], [0.5, 0.2, 1], [0.2, 1, 0.4], [1, 0.25, 0.15]];
@@ -246,28 +335,38 @@ const Meshes = (() => {
     return { mesh, crowd: new Float32Array(crowd), lamps };
   };
 
-  // ---- a car: a smooth lofted shell. Side profile and cross-section are splines; arches, lamps, grille, shut lines are cut or painted in the shader.
-  // x left, y up, z forward. format: position 3, normal 3, (part, ao, 0, 0), uv 2
-  M.car = function (kind) {            // a low wedge supercar, all creases and flat planes. kind 1 carries a wing
-    const v = [], ix = [], ng = kind === 1, Lh = 2.42;
+  // ---- Mid-engine hypercar loft (inspired by modern supercar refs). x left, y up, z forward (nose +).
+  // kind 0 = street aero / integrated lip; kind 1 = fixed swan-neck wing + taller endplates.
+  M.car = function (kind) {
+    const v = [], ix = [], wing = kind === 1, Lh = 2.42;
     const c4 = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3); };
     const prof = pts => z => { if (z <= pts[0][0]) return pts[0][1]; const n = pts.length; if (z >= pts[n - 1][0]) return pts[n - 1][1];
       let i = 0; while (pts[i + 1][0] < z) i++; const a = pts[Math.max(i - 1, 0)], b = pts[i], c = pts[i + 1], d = pts[Math.min(i + 2, n - 1)]; return c4(a[1], b[1], c[1], d[1], (z - b[0]) / (c[0] - b[0])); };
-    // side view: a straight wedge from the nose to the windscreen, a long engine cover, a cut-off tail
-    const deck = prof([[-2.42, 0.86], [-2.0, 0.89], [-1.2, 0.88], [-0.4, 0.84], [0.4, 0.78], [0.95, 0.73], [1.45, 0.635], [2.0, 0.53], [2.42, 0.42]]);
-    const roofP = [[-2.25, 0.88], [-1.6, 0.98], [-0.9, 1.07], [-0.4, 1.12], [0.05, 1.11], [0.55, 0.96], [1.05, 0.75]];
+    // low wedge: smooth McLaren-like nose (flat hood, mild fenders), cab-forward canopy, long rear
+    const deck = prof([[-2.45, 0.68], [-2.05, 0.78], [-1.35, 0.84], [-0.55, 0.74], [0.15, 0.68], [0.85, 0.64], [1.4, 0.6], [1.9, 0.56], [2.25, 0.52], [2.48, 0.44]]);
+    const roofP = [[-1.15, 0.86], [-0.55, 1.04], [0.05, 1.1], [0.55, 1.06], [0.95, 0.9], [1.25, 0.68]];
     const roofF = prof(roofP), roof = z => (z < roofP[0][0] || z > roofP[roofP.length - 1][0]) ? 0 : roofF(z);
-    const hump = z => 0.15 * Math.exp(-Math.pow((z - 1.45) / 0.5, 2)) + 0.07 * Math.exp(-Math.pow((z + 1.45) / 0.6, 2));     // the fenders stand up over the wheels
-    const width = z => 1.0 * (1 - 0.2 * Math.pow(smooth(1.55, 2.42, z), 1.2) - 0.1 * smooth(-1.7, -2.42, z)) + 0.035 * (Math.exp(-Math.pow((z - 1.45) / 0.55, 2)) + Math.exp(-Math.pow((z + 1.45) / 0.6, 2)));
-    const NZ = 120, sect = [];
+    // rear haunches stay muscular; front fender hump stays subtle so the hood doesn’t cave in
+    const hump = z => 0.05 * Math.exp(-Math.pow((z - 1.45) / 0.55, 2)) + 0.2 * Math.exp(-Math.pow((z + 1.45) / 0.45, 2));
+    const width = z => 1.05 * (1 - 0.1 * Math.pow(smooth(2.0, 2.48, z), 1.15) - 0.05 * smooth(-2.05, -2.45, z))
+      + 0.13 * Math.exp(-Math.pow((z + 1.35) / 0.55, 2)) + 0.05 * Math.exp(-Math.pow((z - 1.45) / 0.55, 2));
+    const NZ = 148, sect = [];
     for (let i = 0; i <= NZ; i++) {
-      const u = i / NZ * 2 - 1, z = Lh * (u * 1.2 - u * u * u * 0.2), w = width(z), dk = deck(z), cr = dk + hump(z), rf = Math.max(roof(z), dk), cab = rf - dk;
-      const k = Math.min(1, cab / 0.1), wt = w * 0.6, b0 = 0.12 + smooth(1.8, 2.42, z) * 0.08 + smooth(-1.9, -2.42, z) * 0.16;
-      const sl = cab > 0.05 && (z > 0.12 || (z < -0.86 && z > -1.12)) ? 1 : 0, gl = cab > 0.12 && z > -0.86 && z < 0.98 ? 1 : 0;
-      const P = [[0, b0], [w * 0.8, b0], [w - 0.05, b0 + 0.035], [w - 0.03, b0 + 0.13], [w, lerp(b0, cr, 0.42)], [w - 0.06, cr - 0.065], [w - 0.14, cr],
-        [lerp(w * 0.6, wt + 0.1, k), dk + 0.02 * k], [lerp(w * 0.33, wt - 0.08, k), lerp(dk - 0.012, rf - 0.035, k)], [0, lerp(dk - 0.02, rf, k)]];
-      const part = [0, 0, 0, 0, 0, 0, 0, gl, sl];
-      const half = [];                 // every segment gets its own two vertices: the creases stay sharp, the parts stay crisp
+      const u = i / NZ * 2 - 1, z = Lh * (u * 1.12 - u * u * u * 0.12);
+      // pinch nose + soft-tail the rear so neither end is a flat cut slab
+      const tip = smooth(2.05, 2.48, z), tail = smooth(-2.05, -2.45, z);
+      const w = width(z) * (1 - 0.62 * tip) * (1 - 0.28 * tail), dk = deck(z) * (1 - 0.12 * tip) * (1 - 0.08 * tail);
+      const flatN = smooth(1.1, 2.35, z), cr = dk + hump(z) * (1 - 0.85 * flatN), rf = Math.max(roof(z), dk), cab = rf - dk;
+      const k = Math.min(1, cab / 0.06), wt = w * 0.48, b0 = (0.07 + smooth(1.95, 2.48, z) * 0.03 + smooth(-2.1, -2.45, z) * 0.06) * (1 - 0.35 * tip);
+      // continuous glass bubble for the whole cabin — no black “cap” between windows
+      const inCabin = cab > 0.05 && z > -1.18 && z < 1.28;
+      const aPillar = inCabin && (Math.abs(z - 1.05) < 0.1 || Math.abs(z + 0.95) < 0.1);
+      const gl = inCabin ? 1 : 0;
+      const P = [[0, b0], [w * 0.72, b0], [w - 0.04, b0 + 0.04], [w, b0 + 0.14], [w, lerp(b0, cr, 0.42)], [w - 0.03, cr - 0.02], [w - 0.08, cr],
+        [lerp(w * 0.55, wt + 0.1, k), dk + 0.02 * k], [lerp(w * 0.18, wt - 0.04, k), lerp(dk, rf - 0.02, k)], [0, lerp(dk, rf, k)]];
+      // beltline can be a thin A-pillar; roof centre is always glass inside the cabin
+      const part = [0, 0, 0, 0, 0, 0, 0, aPillar ? 0.55 : gl, gl];
+      const half = [];
       for (let s = 0; s < P.length - 1; s++) half.push([P[s][0], P[s][1], part[s]], [P[s + 1][0], P[s + 1][1], part[s]]);
       const ring = half.map(h => [Math.max(h[0], 0), h[1], z, h[2]]);
       for (let q = half.length - 1; q >= 0; q--) ring.push([-Math.max(half[q][0], 0), half[q][1], z, half[q][2]]);
@@ -277,15 +376,17 @@ const Meshes = (() => {
     for (let i = 0; i <= NZ; i++) for (let q = 0; q <= NR; q++) {
       const p = P(i, q), a = P(i + 1, q), b2 = P(i - 1, q), c = P(i, q + 1), d = P(i, q - 1);
       let n = V3.cross(V3.sub(c, d), V3.sub(a, b2)); if (V3.len(n) < 1e-7) n = [0, 1, 0]; n = V3.norm(n);
-      if (i === 0) n = V3.norm(V3.add(n, [0, 0, -0.6])); if (i === NZ) n = V3.norm(V3.add(n, [0, 0, 0.6]));
-      v.push(p[0], p[1], p[2], n[0], n[1], n[2], p[3], lerp(0.45, 1, smooth(0.12, 0.5, p[1])), 0, 0, i / NZ, q / NR);
+      if (i === 0) n = V3.norm(V3.add(n, [0, 0, -0.55])); if (i === NZ) n = V3.norm(V3.add(n, [0, 0, 0.65]));
+      n = V3.norm(V3.madd(n, [0, 0.04, 0], 1));
+      v.push(p[0], p[1], p[2], n[0], n[1], n[2], p[3], lerp(0.5, 1, smooth(0.12, 0.55, p[1])), 0, 0, i / NZ, q / NR);
     }
     for (let i = 0; i < NZ; i++) for (let q = 0; q < NR; q++) { const a = i * (NR + 1) + q, b2 = a + NR + 1; ix.push(a, a + 1, b2, a + 1, b2 + 1, b2); }
-    for (const i of [0, NZ]) {
-      const base = v.length / 12, zz = sect[i][0][2], nz = i ? 1 : -1; let cy = 0; for (const p of sect[i]) cy += p[1]; cy /= NR;
-      v.push(0, cy, zz, 0, 0, nz, 0, 0.8, 0, 0, i ? 1 : 0, 0);
-      for (let q = 0; q <= NR; q++) { const p = sect[i][q % NR]; v.push(p[0], p[1], zz, 0, 0, nz, 0, 0.8, 0, 0, i ? 1 : 0, 0); }
-      for (let q = 0; q < NR; q++) i ? ix.push(base, base + 1 + q + 1, base + 1 + q) : ix.push(base, base + 1 + q, base + 1 + q + 1);
+    // close the tail only — a flat nose end-cap reads as an ugly vertical slab
+    {
+      const i = 0, base = v.length / 12, zz = sect[i][0][2], nz = -1; let cy = 0; for (const p of sect[i]) cy += p[1]; cy /= NR;
+      v.push(0, cy, zz, 0, 0, nz, 0, 0.88, 0, 0, 0, 0);
+      for (let q = 0; q <= NR; q++) { const p = sect[i][q % NR]; v.push(p[0], p[1], zz, 0, 0, nz, 0, 0.88, 0, 0, 0, 0); }
+      for (let q = 0; q < NR; q++) ix.push(base, base + 1 + q, base + 1 + q + 1);
     }
     const box = (cx, cy, cz, sx, sy, sz, part, ao = 1) => {
       const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
@@ -294,11 +395,34 @@ const Meshes = (() => {
         [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]]];
       for (const f of F) { const base = v.length / 12; for (let k = 0; k < 4; k++) v.push(f[k][0], f[k][1], f[k][2], f[4][0], f[4][1], f[4][2], part, ao, 0, 0, 0, 0); ix.push(base, base + 1, base + 2, base, base + 2, base + 3); }
     };
-    if (ng) { box(0, 1.16, -2.15, 1.86, 0.025, 0.32, 2); for (const sd of [1, -1]) { box(sd * 0.93, 1.09, -2.15, 0.025, 0.2, 0.4, 2); box(sd * 0.42, 1.03, -2.1, 0.035, 0.24, 0.12, 2); } }
-    else box(0, 0.905, -2.36, 1.7, 0.03, 0.12, 2);           // a lip spoiler on the tail
-    const mz = 0.72, my = deck(mz) + 0.07;
-    for (const sd of [1, -1]) { box(sd * 0.86, my, mz, 0.12, 0.055, 0.085, 7); box(sd * 0.76, my - 0.02, mz + 0.01, 0.1, 0.02, 0.04, 2); }
-    for (const sd of [0.09, -0.09]) box(sd, 0.47, -2.41, 0.1, 0.1, 0.06, 6);   // centre exhaust
+    // ---- FRONT: layered splitter only — headlights / sockets are painted in the shader (no black brick boxes)
+    box(0, 0.035, 2.48, 1.7, 0.03, 0.32, 2, 0.92);           // lower splitter blade
+    box(0, 0.075, 2.36, 1.25, 0.025, 0.2, 2, 0.94);          // upper splitter tier
+    box(0, 0.11, 2.3, 0.36, 0.04, 0.12, 2, 0.9);             // small central intake
+    for (const sd of [1, -1]) box(sd * 0.9, 0.5, 1.55, 0.2, 0.016, 0.32, 2, 0.92); // flush fender louvers
+    // side skirts
+    box(0, 0.07, 0.05, 1.92, 0.05, 2.5, 2, 0.78);
+    // ---- REAR: low diffuser only (lights live on the body shader)
+    box(0, 0.06, -2.42, 1.4, 0.07, 0.22, 2, 0.82);
+    for (const sd of [-0.38, -0.13, 0.13, 0.38]) box(sd, 0.055, -2.52, 0.04, 0.09, 0.16, 2, 0.75);
+    box(0, 0.22, -2.5, 0.34, 0.1, 0.1, 2, 0.6);
+    for (const dx of [-0.09, 0.09]) for (const dy of [-0.04, 0.04]) box(dx, 0.22 + dy, -2.56, 0.07, 0.07, 0.05, 6);
+    if (wing) {
+      box(0, 0.98, -2.05, 1.95, 0.032, 0.3, 2);
+      box(0, 1.02, -1.94, 1.75, 0.015, 0.08, 2);
+      for (const sd of [1, -1]) {
+        box(sd * 0.18, 0.74, -1.92, 0.045, 0.4, 0.2, 2);
+        box(sd * 0.94, 0.92, -2.05, 0.035, 0.22, 0.28, 2);
+      }
+    } else {
+      box(0, 0.74, -2.28, 1.4, 0.025, 0.16, 2);
+      box(0, 0.78, -2.18, 1.2, 0.014, 0.06, 2);
+    }
+    // mirrors
+    for (const sd of [1, -1]) {
+      box(sd * 0.98, 0.64, 0.68, 0.11, 0.045, 0.08, 7);
+      box(sd * 0.86, 0.58, 0.72, 0.05, 0.02, 0.12, 2);
+    }
     return GL.mesh(v, [[0, 3], [1, 3], [2, 4], [3, 2]], ix);
   };
   // a wheel: axis along x, the outside face at +x. The rim's spokes are painted in the shader

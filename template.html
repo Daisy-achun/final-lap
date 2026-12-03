@@ -41,7 +41,28 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #title .foot { position: absolute; left: calc(var(--gl) + 4vw); bottom: var(--gb); font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
 /* ---- panels: setup, pause, results, help, settings */
 .sheet { background: rgba(10, 11, 14, .78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; }
-.card { width: min(880px, calc(100vw - var(--gl) - var(--gr))); max-height: calc(100vh - var(--gt) - var(--gb)); overflow: auto; padding: clamp(14px, 3vmin, 30px) clamp(16px, 3.4vmin, 36px); }
+.card { width: min(1040px, calc(100vw - var(--gl) - var(--gr))); max-height: calc(100vh - var(--gt) - var(--gb)); overflow: auto; padding: clamp(14px, 3vmin, 30px) clamp(16px, 3.4vmin, 36px); }
+/* Fast & Furious style 3D garage: transparent HUD over the live WebGL car */
+#setup.garage-ui { background: transparent; pointer-events: none; display: block; }
+#setup.garage-ui .gHud { pointer-events: auto; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: var(--gt) var(--gr) var(--gb) var(--gl); }
+#setup .gTop { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+#setup .gHint { font-family: var(--f-d); font-weight: 500; font-size: 12px; letter-spacing: .28em; color: var(--faint); text-transform: uppercase; text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+#setup .gNav { display: flex; gap: 8px; }
+#setup .gNav button { width: 48px; height: 48px; border: 1px solid var(--hair); background: rgba(10,11,14,.55); color: var(--paper); font-size: 22px; backdrop-filter: blur(8px); }
+#setup .gNav button:hover { border-color: var(--paper); background: rgba(232,40,28,.55); }
+#setup .gStage { flex: 1; min-height: 40px; pointer-events: none; }
+#setup .gBottom { display: flex; flex-direction: column; gap: 14px; max-width: min(720px, 100%); }
+#setup .gName { font-family: var(--f-d); font-weight: 900; font-size: clamp(34px, 8vmin, 64px); letter-spacing: .06em; text-transform: uppercase; transform: skewX(-9deg); transform-origin: left; text-shadow: 0 4px 24px rgba(0,0,0,.75); line-height: .95; }
+#setup .gName small { display: block; margin-top: .45em; font-family: var(--f-u); font-weight: 400; font-size: clamp(13px, 2.2vmin, 16px); letter-spacing: .14em; color: var(--amber); text-transform: none; transform: skewX(9deg); }
+#setup .gDots { display: flex; gap: 10px; flex-wrap: wrap; }
+#setup .gDot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; outline: 1px solid rgba(245,242,234,.35); box-shadow: 0 0 0 3px rgba(0,0,0,.25); }
+#setup .gDot.on { outline-color: #fff; border-color: #fff; transform: scale(1.15); }
+#setup .gTracks { display: flex; gap: 8px; flex-wrap: wrap; }
+#setup .gTracks button { font-family: var(--f-d); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; padding: .45em .9em; border: 1px solid var(--hair); background: rgba(10,11,14,.5); color: var(--dim); backdrop-filter: blur(8px); }
+#setup .gTracks button.on { color: #fff; border-color: var(--red); background: rgba(232,40,28,.45); }
+#setup .gRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+#setup .gRow label { font-family: var(--f-d); font-size: 11px; letter-spacing: .24em; color: var(--faint); text-transform: uppercase; margin-right: 4px; }
+#setup .gActs { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .card h2 { margin: 0 0 clamp(10px, 2.4vmin, 22px); font-family: var(--f-d); font-weight: 900; font-size: clamp(30px, 6.6vmin, 56px); letter-spacing: .06em; text-transform: uppercase; transform: skewX(-9deg); transform-origin: left; line-height: 1; }
 .card h2 small { display: block; margin-top: .9em; line-height: 1.4; font-family: var(--f-u); font-weight: 400; font-size: clamp(12px, 2vmin, 15px); letter-spacing: .1em; color: var(--amber); text-transform: none; }
 .row { display: flex; align-items: center; gap: 14px; margin: clamp(8px, 1.8vmin, 16px) 0; flex-wrap: wrap; }
@@ -57,6 +78,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tk span { display: block; margin-top: 2px; font-size: 11px; color: var(--dim); letter-spacing: .04em; line-height: 1.35; }
 .tk em { position: absolute; right: 10px; top: 8px; font-style: normal; font-family: var(--f-d); font-size: 12px; letter-spacing: .1em; color: var(--faint); }
 .sw { width: 44px; height: 30px; transform: skewX(-9deg); border: 2px solid transparent; outline: 1px solid var(--hair); } .sw.on { border-color: var(--paper); outline-color: var(--paper); }
+.cars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; flex: 1; min-width: 0; }
+.ck { position: relative; text-align: left; padding: 8px 8px 10px; border: 1px solid var(--hair); background: rgba(245, 242, 234, .03); transition: all .12s; min-width: 0; }
+.ck:hover { border-color: var(--dim); } .ck.on { border-color: var(--red); background: rgba(232, 40, 28, .14); box-shadow: inset 0 -3px 0 var(--red); }
+.ck canvas.sheet3 { display: block; width: 100%; height: auto; border-radius: 2px; background: rgba(0,0,0,.25); margin-bottom: 6px; }
+.ck b { display: block; font-family: var(--f-d); font-weight: 700; font-size: clamp(13px, 2.2vmin, 17px); letter-spacing: .06em; text-transform: uppercase; }
+.ck span { display: block; margin-top: 2px; font-size: 10px; color: var(--dim); letter-spacing: .03em; line-height: 1.3; }
 .acts { display: flex; gap: 14px; margin-top: clamp(12px, 3vmin, 26px); align-items: center; flex-wrap: wrap; }
 .btn { font-family: var(--f-d); font-weight: 900; font-size: clamp(18px, 3.4vmin, 26px); letter-spacing: .16em; text-transform: uppercase; padding: .36em 1.5em; transform: skewX(-9deg); border: 1px solid var(--hair); color: var(--paper); transition: all .12s; }
 .btn:hover { border-color: var(--paper); } .btn.pri { background: var(--red); border-color: var(--red); color: #fff; } .btn.pri:hover { background: #ff3a2c; }
@@ -103,7 +130,8 @@ input[type=range] { -webkit-appearance: none; appearance: none; width: min(240px
 body.touch #hud .spd { right: auto; left: 50%; bottom: calc(var(--gb) + 30px); transform: translateX(-50%) skewX(-9deg); transform-origin: center bottom; text-align: center; } body.touch #hud .spd .v { font-size: clamp(34px, 11vmin, 60px); } body.touch #hud .spd .u { display: none; } body.touch #rpm { justify-content: center; margin-top: 6px; } body.touch #turbo { bottom: calc(var(--gb) + 2px); width: clamp(150px, 26vw, 300px); } body.touch #turbo .lab { margin-bottom: 3px; }
 #fail { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 30px; text-align: center; color: var(--dim); line-height: 1.7; }
 @media (max-height: 460px) { #tower { display: none; } .tk span { display: none; } }
-@media (max-width: 640px) { .tracks { grid-template-columns: 1fr 1fr; } .row > label { flex-basis: 100%; } }
+@media (max-width: 900px) { .cars { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) { .tracks { grid-template-columns: 1fr 1fr; } .cars { grid-template-columns: 1fr 1fr; } .row > label { flex-basis: 100%; } }
 </style>
 </head>
 <body>
@@ -129,7 +157,7 @@ body.touch #hud .spd { right: auto; left: 50%; bottom: calc(var(--gb) + 30px); t
     </div>
     <div class="foot">One HTML file &middot; every picture and sound made by code</div>
   </div>
-  <div id="setup" class="layer sheet"><div class="card" id="setupCard"></div></div>
+  <div id="setup" class="layer garage-ui"><div class="gHud" id="setupCard"></div></div>
   <div id="pause" class="layer sheet"><div class="card" id="pauseCard"></div></div>
   <div id="results" class="layer sheet"><div class="card" id="resCard"></div></div>
   <div id="info" class="layer sheet"><div class="card" id="infoCard"></div></div>

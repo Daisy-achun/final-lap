@@ -212,10 +212,15 @@ void main() {
     alb = mix(alb, uT2 * (.7 + .5 * fine), vC.r);
   } else if (uLook > 2.5) {         // city: wet concrete and tarmac between the blocks
     alb = uT0 * (.7 + .6 * fine) + uT1 * smoothstep(.5, .7, fbm3(vW.xz * .03));
-  } else {                          // coast: grass on top, pale rock on the cliffs, sand at the water
-    alb = mix(uT0 * (.75 + .5 * nz), uT1 * (.8 + .3 * fine), smoothstep(.1, .34, slope));
-    alb = mix(alb, uT2 * (.85 + .25 * fine), smoothstep(uSea + 5., uSea + .8, vW.y));
-    alb *= .85 + .25 * fine;
+  } else {                          // emerald bay: vivid meadows, pale cliffs, warm sand, alpine snow
+    vec3 meadow = mix(uT0, vec3(.12, .48, .16), .4 + .3 * nz);
+    float flower = smoothstep(.68, .84, fbm3(vW.xz * .2)) * (1. - smoothstep(.04, .16, slope));
+    float snow = smoothstep(55., 95., vW.y) * (1. - smoothstep(.35, .7, slope));
+    alb = mix(meadow * (.85 + .4 * nz), uT1 * (.9 + .2 * fine), smoothstep(.06, .28, slope));
+    alb = mix(alb, uT2 * (.95 + .15 * fine), smoothstep(uSea + 7., uSea + .4, vW.y));
+    alb = mix(alb, mix(vec3(1., .42, .55), vec3(1., .9, .25), fract(nz * 3.2)), flower * .7);
+    alb = mix(alb, vec3(.92, .95, 1.), snow);
+    alb *= .9 + .2 * fine;
   }
   float sh = shadowAt(vW, n);
   vec3 c = shade(alb, n, vW, 1., 0., sh);
@@ -233,9 +238,10 @@ void main() {
   vec3 n = normalize(vec3(-g.x, 1., -g.y));
   vec3 v = normalize(uCam - vW); float f = .03 + .97 * pow(1. - max(dot(n, v), 0.), 5.);
   vec3 r = reflect(-v, n); r.y = abs(r.y);
-  vec3 deep = vec3(.01, .09, .13) * (uSkyZ.b * 2.2 + .2);
-  vec3 c = mix(deep, skyBase(r), f);
-  c += uSunCol * pow(max(dot(r, uSun), 0.), 380.) * 6.;
+  vec3 deep = vec3(.01, .28, .38) * (uSkyZ.b * 1.4 + .5);
+  vec3 shallow = vec3(.05, .62, .58);
+  vec3 c = mix(mix(deep, shallow, .45), skyBase(r), f);
+  c += uSunCol * pow(max(dot(r, uSun), 0.), 260.) * 9.;
   o = vec4(applyFog(c, vW), 1.);
 }`;
 
@@ -268,68 +274,109 @@ void main() {
   vec3 n = normalize(vN); vec3 v = normalize(uCam - vW); float part = vC.x; float ao = vC.y;
   float x = vL.z, y = vL.y, lat = vL.x;      // along the car (nose +), up, across (left +)
   vec3 c; float sh = shadowAt(vW, n); float ndv = dot(n, v);
-  vec2 aq = abs(vec2(abs(x) - 1.45, y - .345));
-  float hx = max(aq.y, aq.x * .866 + aq.y * .5);              // a flat-topped hexagon around each wheel
+  float hx = length(vec2((abs(x) - 1.45) * 1.05, (y - .345) * 1.2)); // round wheel-arch cutouts
   if (part < 1.5) {
-    if (abs(lat) > .5 && hx < .40) discard;
+    if (abs(lat) > .55 && hx < .39) discard;
     if (ndv < -.25) { o = vec4(applyFog(vec3(.004), vW), 1.); return; }
     ndv = max(ndv, 0.02);
   }
   vec3 r = reflect(-v, n);
-  if (part < .5) {                  // painted metal
+  if (part < .5) {                  // painted metal — metallic clear-coat hypercar body
     vec3 alb = uPaintA; float gloss = 1.; float al = abs(lat);
-    float top = step(.62, y) * step(al, .34);
-    if (uStyle < .5) {              // twin stripes nose to tail
-      alb = mix(alb, uPaintB, top * step(abs(al - .14), .06));
-      alb = mix(alb, uPaintC, step(.8, al) * step(abs(y - .29), .008));
-    } else if (uStyle < 1.5) {      // a blade of the second colour along the flank
-      float bl = step(.7, al) * step(abs(y - .34 - (x + 2.) * .06), .05) * step(-2.3, x) * step(x, 1.9);
-      alb = mix(alb, uPaintB, bl);
-    } else {                        // two-tone: the lower body in the second colour
-      float cut = y - (.40 + .04 * x);
-      alb = mix(uPaintB, alb, smoothstep(-.004, .004, cut)); alb = mix(alb, uPaintC, step(abs(cut), .007) * step(.6, al));
+    if (uStyle < .5) {              // clean rosso: subtle carbon knife-edge along sill
+      alb = mix(alb, uPaintB * .15 + vec3(.02), step(y, .22) * step(.55, al) * .85);
+    } else if (uStyle < 1.5) {      // argent / nocturne: thin accent pinstripe + carbon sill (no pink hood blotches)
+      float pin = step(.72, al) * step(abs(y - .42), .018) * step(-1.9, x) * step(x, 1.9);
+      float frame = step(1.98, x) * step(al, .28) * step(.1, y) * step(y, .22);
+      alb = mix(alb, uPaintB, max(pin, frame) * .9);
+      alb = mix(alb, vec3(.05), step(y, .18) * step(.55, al) * .88);
+    } else {                        // papaya / venom: carbon roof strip + flank scoop rim
+      float roofStrip = step(.92, y) * step(al, .42) * step(-.9, x) * step(x, .85);
+      float scoop = step(-1.35, x) * step(x, -.15) * step(.35, y) * step(y, .75) * smoothstep(.55, .78, al) * smoothstep(1.05, .88, al);
+      alb = mix(alb, vec3(.04), roofStrip * .92);
+      alb = mix(alb, uPaintB, scoop * .55);
+      alb = mix(alb, vec3(.04), step(y, .18) * .88);
     }
-    if (al > .78) { vec2 q = vec2(-(x - .42) * sign(lat) / .32 + .5, (y - .43) / .24); alb = mix(alb, vec3(.82), digit(q, uNum).a * .85); }
-    if (y > 1.0 && al < .45) { vec2 q = vec2(-lat / .5 + .5, (x + .4) / .5 + .5); alb = mix(alb, vec3(.9), digit(vec2(1. - q.y, q.x), uNum).a * .9); }
-    // shut lines: the door, the front lid
-    float line = step(.75, al) * step(.26, y) * step(y, .86) * (smoothstep(.01, .004, abs(x - (.98 - (y - .3) * .45))) + smoothstep(.01, .004, abs(x - (-.22 + (y - .3) * .25))));
-    line += step(.45, y) * smoothstep(.01, .003, abs(al - .64)) * step(1.1, x) * step(x, 2.28);
-    line += step(.45, y) * smoothstep(.01, .003, abs(x - 1.1)) * step(al, .64);
-    alb *= 1. - .82 * clamp(line, 0., 1.);
-    // satin black: sills, the big side intake behind the door, nose intakes, the open tail, engine-cover louvres
-    float black = step(y, .235);
-    black += step(.78, al) * step(.34, y) * step(y, .74) * step(-1.12, x) * step(x, -.3 - (.74 - y) * 1.3);
-    black += step(2.18, x) * step(y, .33) * step(.18, al) + step(1.95, x) * step(y, .37) * step(.66, al);
-    black += step(x, -2.3) * step(y, .44) + step(x, -2.3) * step(abs(y - .78), .045) * step(al, .92);
-    float louv = step(.85, y) * step(-2.12, x) * step(x, -1.15) * step(al, .44);
-    if (black > .5) { alb = vec3(.012) * (.7 + .6 * step(.5, fract(lat * 26.)) * step(.5, fract(y * 22.)) * step(abs(x), 2.0) + .6 * step(2.2, abs(x)) * step(.5, fract(lat * 26.))); gloss = .15; }
-    alb = mix(alb, vec3(.01), louv * step(.45, fract(x * 13.))); gloss = mix(gloss, .3, louv * .5);
-    black = clamp(black, 0., 1.);
-    // lamps: an angled slit in each front corner, a thin bar across the tail
-    float hl = step(.40, al) * step(al, .72) * step(.36, y) * step(abs(x - (2.1 + (al - .40) * .4)), .035);
-    float tl = step(x, -2.3) * step(al, .9) * (step(abs(y - .785), .014) + step(.6, al) * step(abs(y - .755), .01));
-    alb *= smoothstep(.40, .45, hx) * .75 + .25;              // the arch lip falls into shadow
+    // door shut lines
+    float line = step(.62, al) * step(.22, y) * step(y, .95) * (smoothstep(.01, .003, abs(x - .55)) + smoothstep(.01, .003, abs(x + .35)));
+    alb *= 1. - .45 * clamp(line, 0., 1.);
+    // ---- FRONT fascia (McLaren eye-socket on the body — wallpaper-readable)
+    // lower honeycomb grille
+    float grille = step(1.9, x) * step(al, .82) * step(y, .24) * step(.03, y);
+    float cell = step(.4, fract(lat * 15.)) * step(.4, fract(y * 22.));
+    alb = mix(alb, vec3(.02), grille * .95); alb = mix(alb, vec3(.1), grille * cell * .45);
+    // eye-sockets only at outer hood corners — keep centre hood body-coloured
+    float topish = smoothstep(.12, .5, n.y);
+    vec2 sockUV = vec2((al - .7) * 1.9, (y - .44) * 3.0 + (x - 1.9) * .45);
+    float socket = step(1.55, x) * step(x, 2.32) * step(.3, y) * step(y, .58)
+      * step(.48, al) * step(al, .98) * topish
+      * (1. - smoothstep(.5, .92, length(sockUV * vec2(.95, 1.05))));
+    alb = mix(alb, vec3(.015, .015, .018), socket * .96);
+    // twin LED bars inside sockets — readable wallpaper glow
+    float hlBar = socket * (
+      smoothstep(.03, .01, abs(y - .38 - (1. - al) * .03)) +
+      smoothstep(.03, .01, abs(y - .47 - (1. - al) * .03))
+    ) * smoothstep(.38, .55, al) * smoothstep(.94, .72, al);
+    float hl = hlBar;
+    // slim diagonal hood extractors
+    float hoodVent = step(1.2, x) * step(x, 1.9) * step(.46, y) * step(y, .58)
+      * step(.2, al) * step(al, .58)
+      * smoothstep(.035, .012, abs((y - .52) - (al - .35) * .4));
+    alb = mix(alb, vec3(.04), hoodVent * .88);
+    // ---- REAR fascia: keep body paint, dark lower band only (no full-width mesh wall)
+    float rearLow = step(x, -2.0) * step(-2.55, x) * step(y, .38) * step(.08, y) * step(al, .95);
+    alb = mix(alb, vec3(.03), rearLow * .9);
+    // elegant full-width LED strip with soft outer clusters (not a red “plus”)
+    float tlBar = step(x, -2.05) * step(-2.5, x) * step(.42, y) * step(y, .52) * step(al, .9)
+      * smoothstep(.035, .012, abs(y - .47));
+    float tlOuter = step(x, -2.05) * step(-2.5, x) * step(.55, al) * step(al, .95)
+      * (1. - smoothstep(.08, .16, length(vec2((al - .78) * 2.4, (y - .47) * 3.2))));
+    float tl = max(tlBar * .95, tlOuter * .9);
+    // side engine intake cavity (dark mesh)
+    float intake = step(-1.25, x) * step(x, -.25) * step(.28, y) * step(y, .72) * smoothstep(.6, .82, al) * smoothstep(1.02, .9, al);
+    float mesh = step(.4, fract(x * 9. + y * 11.)) * step(.4, fract(lat * 10.));
+    alb = mix(alb, vec3(.025), intake * .96); alb = mix(alb, vec3(.08), intake * mesh * .4);
+    // front fender louvers
+    float louv = step(1.25, x) * step(x, 1.75) * step(.46, y) * step(y, .58) * step(.6, al) * step(al, .98)
+      * step(.4, fract((x - 1.25) * 9.));
+    alb = mix(alb, vec3(.035), louv * .88);
+    if (al > .72 && y > .35 && y < .85) { vec2 q = vec2(-(x - .2) * sign(lat) / .42 + .5, (y - .45) / .32); alb = mix(alb, mix(vec3(.95), uPaintC, .15), digit(q, uNum).a * .55); }
+    alb *= smoothstep(.38, .48, hx) * .85 + .15;
     float nl = max(dot(n, uSun), 0.);
     vec3 amb = mix(uBounce, skyBase(vec3(n.x, abs(n.y) * .6 + .4, n.z)), n.y * .5 + .5);
-    float fl = hash2(floor(vW.xz * 1400.) + floor(vW.y * 1400.));
-    vec3 base = alb * mix(.55, 1.12, pow(ndv, .7)) * (.94 + .12 * fl);
+    float fl = hash2(floor(vW.xz * 1800.) + floor(vW.y * 1800.));
+    vec3 base = alb * mix(.55, 1.2, pow(ndv, .55)) * (.92 + .14 * fl);
     c = base * (uSunCol * nl * sh + amb) * ao;
-    float f = .075 + .925 * pow(1. - ndv, 5.);
-    c += envRefl(r, vW) * f * gloss * 1.35 * (.75 + .25 * sh) * mix(.6, 1., ao);
-    c += uSunCol * (pow(max(dot(r, uSun), 0.), 900.) * 9. + pow(max(dot(r, uSun), 0.), 60.) * .25 + fl * pow(max(dot(r, uSun), 0.), 12.) * .12) * sh * gloss;
-    c = mix(c, vec3(1., .97, .9) * (1.6 + 9. * uHead), clamp(hl, 0., 1.)); c = mix(c, vec3(1., .03, .015) * (.8 + 2.5 * uHead + 10. * uBrake), clamp(tl, 0., 1.));
-  } else if (part < .66) {          // the black surround of the glass
-    c = shade(vec3(.012), n, vW, .5, .5, sh) + envRefl(r, vW) * .03;
-  } else if (part < 1.5) {          // glass: dark, with the world lying in it
-    float f = .09 + .91 * pow(1. - ndv, 5.);
-    c = vec3(.006, .007, .009) + envRefl(r, vW) * f * 1.5 + uSunCol * pow(max(dot(r, uSun), 0.), 900.) * 10. * sh;
-  } else if (part < 2.5) {          // rubber, carbon
+    float f = .03 + .97 * pow(1. - ndv, 4.5);
+    c += envRefl(r, vW) * f * gloss * 1.55 * (.65 + .35 * sh) * mix(.55, 1., ao);
+    c += uSunCol * (pow(max(dot(r, uSun), 0.), 1100.) * 11. + pow(max(dot(r, uSun), 0.), 48.) * .4) * sh * gloss;
+    // headlights always pop (wallpaper test); sockets stay dark around them
+    c = mix(c, vec3(1., .97, .88) * (3.2 + 14. * uHead), clamp(hl, 0., 1.));
+    c = mix(c, vec3(1., .05, .02) * (1.3 + 3. * uHead + 12. * uBrake), clamp(tl, 0., 1.));
+  } else if (part < .66) {          // thin gloss A-pillars / window frames
+    float f = .05 + .95 * pow(1. - max(ndv, 0.), 5.);
+    c = shade(vec3(.06, .06, .07), n, vW, .25, .85, sh) + envRefl(r, vW) * f * .45;
+  } else if (part < 1.5) {          // reflective tinted canopy glass (not a black blob)
+    float al = abs(lat);
+    float f = .05 + .95 * pow(1. - max(ndv, 0.), 4.5);
+    // cool tinted glass + strong sky reflections so it reads as glass, not matte plastic
+    vec3 tint = vec3(.12, .16, .2);
+    vec3 glass = tint * (.35 + .65 * pow(ndv, .4)) + envRefl(r, vW) * f * 1.55;
+    // soft interior silhouette (seats / dash) without filling the bubble solid black
+    float cabin = smoothstep(.55, .05, al) * smoothstep(.55, 1.05, y);
+    glass = mix(glass, vec3(.05, .055, .07), cabin * .28);
+    // thin black window frame near beltline
+    float frame = smoothstep(.04, .01, abs(y - .72)) * step(al, .7);
+    glass = mix(glass, vec3(.04), frame * .75);
+    c = glass + uSunCol * pow(max(dot(r, uSun), 0.), 1400.) * 7. * sh;
+  } else if (part < 2.5) {          // rubber / carbon aero
     float rr = length(vL.yz); float wall = smoothstep(.27, .30, rr) * smoothstep(.345, .33, rr) * step(.1, vL.x);
-    c = shade(vec3(.02 + .012 * wall), n, vW, .85, .12, sh) * ao;
-  } else if (part < 3.5) {          // alloy wheel: ten spokes, a machined lip, the disc and caliper behind
+    float weave = .5 + .5 * sin(vL.x * 90.) * sin(vL.z * 90.);
+    c = shade(vec3(.025 + .02 * weave + .01 * wall), n, vW, .75, .35, sh) * ao + envRefl(r, vW) * .06;
+  } else if (part < 3.5) {          // alloy wheel: five Y-star spokes
     float rr = length(vL.yz), a = atan(vL.z, vL.y);
-    float t = abs(fract(a / 6.2832 * 5.) - .5);       // five twin spokes
-    float spoke = smoothstep(.19, .16, t) * (1. - smoothstep(.04, .025, t) * step(.095, rr)) * step(rr, .25);
+    float t = abs(fract(a / 6.2832 * 5.) - .5);
+    float spoke = smoothstep(.17, .12, t) * (1. - smoothstep(.035, .02, t) * step(.08, rr)) * step(rr, .255);
     spoke = mix(spoke, .42, uSpin * .8);                // at speed they blur
     float hub = step(rr, .06), lip = step(.238, rr);
     float m = max(max(spoke, hub), lip);

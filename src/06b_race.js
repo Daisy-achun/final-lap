@@ -12,7 +12,10 @@ const Race = (() => {
       const isP = i === n - 1, c = makeCar(i, isP);       // the veteran starts at the back of the grid
       const row = i;
       c.s = Track.mod(-5 - row * 4); c.prog = -5 - row * 4; c.d = (i % 2 ? 1 : -1) * hw * 0.42 * (R.trial ? 0 : 1);
-      if (isP) { c.paint = LIVERY[o.paint || 0]; c.num = 0; c.name = T('me'); c.kind = 0; c.style = (o.paint || 0) === 2 ? 2 : 0; Cars.player = c; }
+      if (isP) {
+        const R0 = ROSTER[clamp(o.car | 0, 0, ROSTER.length - 1)];
+        c.paint = R0.paint; c.num = R0.num; c.name = T('car' + clamp(o.car | 0, 0, ROSTER.length - 1)); c.kind = R0.kind; c.style = R0.style; Cars.player = c;
+      }
       else {
         const pi = paints[i % paints.length]; c.paint = RIVAL_PAINT[pi]; c.num = 1 + pi; c.name = names[pi % names.length]; c.kind = i % 4 === 3 ? 0 : 1; c.style = c.kind === 0 ? 2 : 1;
         const q = 1 - i / Math.max(1, n - 2);            // quicker cars toward the front
