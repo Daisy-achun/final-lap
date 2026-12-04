@@ -2386,7 +2386,7 @@ const App = (() => {
     Race.setup({ track: W.id, laps: 999, diff: 1, trial: false, paint: UI.opts.paint, car: UI.opts.car }); Race.count = 0.01;
     const p = Cars.player; p.isPlayer = false; p.ai = { skill: 0.93, band: 0, power: 1, off: 0, wobble: 0.2, pref: 1, passSide: 0, passT: 0 };
     for (const c of Cars.list) { c.vx = 40; c.prog += 300; c.s = Track.mod(c.s + 300); }
-    tv.t = 0; if (Sound.on) Music.play(0.2, false); Music.level = 0.2; Music.lead = false;
+    tv.t = 0; tv.pos = null; if (Sound.on) Music.play(0.2, false); Music.level = 0.2; Music.lead = false;
   };
   // Fast & Furious style showroom: one car on the start straight, camera orbits 360°
   A.openGarage = function (opts) {
@@ -2474,6 +2474,37 @@ const App = (() => {
     if (A.state === 'race') UI.hud(Race, dt);
   }
 
+  // The title lens sits just outside the wall, on the outside of a bend, and only where the
+  // line back to the pack stays above the road. A perch 130 m ahead used to aim through
+  // a café or a rock face; at a narrow field of view that face filled the whole screen.
+  function titleViewClear(eye, target, perch) {
+    if (Meshes.terrainHeight(eye[0], eye[2]) > eye[1] - 1.4) return false;
+    const home = Track.near(eye[0], eye[2]);
+    if (!home || home.dist > Track.wallD + (perch ? 5.2 : 1.2)) return false;
+    for (let i = perch ? 2 : 0; i <= 8; i++) {
+      const p = i === 0 ? eye : V3.lerp(eye, target, i / 9);
+      const nr = Track.near(p[0], p[2]);
+      if (!nr || nr.dist > Track.wallD + (perch ? 0.8 : 1.2)) return false;
+      if (Meshes.terrainHeight(p[0], p[2]) > p[1] - 1) return false;
+    }
+    return true;
+  }
+  function placeTitleCam(leadS) {
+    const wd = Track.wallD, hw = Track.def.hw, target = Track.at(leadS, 0, 1);
+    for (let k = 0; k < 8; k++) {
+      const ahead = 52 + Math.random() * 48, ss = Track.mod(leadS + ahead), f = Track.frame(ss);
+      const side = Math.abs(f.k) < 0.0025 ? (Math.random() < 0.5 ? -1 : 1) : (Math.sign(f.k) || 1);
+      const eyeP = Track.at(ss, side * (wd + 1.8 + Math.random() * 2.4), 8 + Math.random() * 7);
+      if (titleViewClear(eyeP, target, true)) return { s: ss, pos: eyeP };
+    }
+    for (let k = 0; k < 4; k++) {
+      const ahead = 36 + Math.random() * 24, ss = Track.mod(leadS + ahead);
+      const eyeP = Track.at(ss, (Math.random() * 2 - 1) * hw * 0.45, 10 + Math.random() * 5);
+      if (titleViewClear(eyeP, target, false)) return { s: ss, pos: eyeP };
+    }
+    const ss = Track.mod(leadS + 42);
+    return { s: ss, pos: Track.at(ss, 0, 14) };
+  }
   // ---- cameras: chase, far chase, hood; trackside TV for the title; an orbit after the flag
   function camera(dt) {
     const p = Cars.player; if (!p) return;
@@ -2495,9 +2526,12 @@ const App = (() => {
     if (A.attract) {
       const lead = Race.order[Math.min(2, Race.order.length - 1)]; tv.t -= dt;
       const gap = Track.delta(tv.s, lead.s);
-      if (tv.t <= 0 || gap < -70 || gap > 260) { tv.s = Track.mod(lead.s + 130 + Math.random() * 60); tv.side = Math.random() < 0.5 ? -1 : 1; tv.h = 2.5 + Math.random() * 9; tv.t = 9; tv.pos = Track.at(tv.s, tv.side * (Track.wallD + 3 + Math.random() * 8), tv.h); }
-      eye = tv.pos; const tgt = V3.madd(lead.pos, lead.up, 0.8); at = dt ? V3.lerp(at, tgt, 1 - Math.exp(-6 * dt)) : tgt; if (tv.t > 8.9) at = tgt;
-      const d = V3.len(V3.sub(lead.pos, eye)); fov = clamp(Math.atan(13 / d) * 2 * 180 / PI, 12, 62); upV = [0, 1, 0]; return;
+      if (tv.t <= 0 || gap < -48 || gap > 140 || !tv.pos) {
+        const spot = placeTitleCam(lead.s);
+        tv.s = spot.s; tv.pos = spot.pos; tv.t = 8;
+      }
+      eye = tv.pos; const tgt = V3.madd(lead.pos, lead.up, 0.8); at = dt ? V3.lerp(at, tgt, 1 - Math.exp(-6 * dt)) : tgt; if (tv.t > 7.85) at = tgt;
+      const d = V3.len(V3.sub(tgt, eye)); fov = clamp(Math.atan(13 / Math.max(8, d)) * 2 * 180 / PI, 18, 56); upV = [0, 1, 0]; return;
     }
     const vel = V3.norm(V3.madd(V3.mul(p.fwd, Math.max(p.vx, 3)), p.left, -p.vy));
     const want = V3.norm(V3.lerp(p.fwd, vel, 0.55));
