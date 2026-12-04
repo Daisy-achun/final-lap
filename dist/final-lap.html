@@ -2408,26 +2408,6 @@ const App = (() => {
     garage.yaw = Math.PI - 0.7; garage.pitch = 0.14; garage.dist = 6.8; // front 3/4 hero, then auto-orbit
     garage.auto = true;
   };
-  // Fast & Furious style showroom: one car on the start straight, camera orbits 360°
-  A.openGarage = function (opts) {
-    A.attract = false; A.freeCam = null; Sound.start();
-    const go = () => {
-      loadTrack(opts.track | 0); FX.clear();
-      Race.setup(Object.assign({}, opts, { trial: true, laps: 3 })); // solo showcase
-      const p = Cars.player; p.s = 12; p.prog = 12; p.d = 0; p.vx = p.vy = p.r = 0; p.psi = 0; p.steer = 0; Cars.pose(p, 0.016);
-      Cars.list = [p]; Race.order = [p];
-      garage.yaw = Math.PI - 0.7; garage.pitch = 0.16; garage.dist = 6.9; garage.auto = true; garage.dragging = false; // open on a hero front 3/4
-      A.state = 'garage'; A.shake = 0; A.flash = 0; Music.play(0.35, false); Music.level = 0.35; UI.boot(false);
-    };
-    if (W.id === (opts.track | 0)) go(); else { UI.boot(true, T('loading')); setTimeout(go, 50); }
-  };
-  A.setGarageCar = function (i) {
-    if (A.state !== 'garage' || !Cars.player) return;
-    const R0 = ROSTER[clamp(i, 0, ROSTER.length - 1)], c = Cars.player;
-    c.paint = R0.paint; c.num = R0.num; c.kind = R0.kind; c.style = R0.style; c.name = T('car' + clamp(i, 0, ROSTER.length - 1));
-    garage.yaw = Math.PI - 0.7; garage.pitch = 0.14; garage.dist = 6.8; // front 3/4 hero, then auto-orbit
-    garage.auto = true;
-  };
   A.startRace = function (opts, instant) {
     A.opts = opts; Sound.start(); A.freeCam = null;
     const go = () => {
