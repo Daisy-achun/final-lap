@@ -1593,24 +1593,58 @@ const Cars = (() => {
     if (g === 1) rpm = Math.max(lerp(1000, 8800, clamp(v / hi, 0, 1)), 1000 + c.thr * (c.held ? 5200 + Math.sin(performance.now() * 0.03) * 500 : 2500));
     c.rpm = damp(c.rpm, rpm, 14, dt);
   }
+  // Visible body past the centre: rear haunch ~1.18, nose/tail ~2.48. A point at the centre
+  // (the old wallD-1.05 test) lets that body sit inside the barrier as soon as the car yaws.
+  const HULL_W = 1.2, HULL_L = 2.46;
+  function wallLim(psi) {
+    return Math.max(1.2, Track.wallD - (HULL_W * Math.abs(Math.cos(psi)) + HULL_L * Math.abs(Math.sin(psi))) - 0.04);
+  }
+  function separateFromWall(c) {
+    const lim = wallLim(c.psi);
+    if (Math.abs(c.d) > lim) c.d = Math.sign(c.d) * lim;
+  }
+  // Keep the whole car on the playable side of the barrier. A hard hit still glances off;
+  // a scrape must not wipe out the yaw rate, or the car stays pinned to the wall forever.
+  function resolveWall(c, dt, vT, vR) {
+    const lim = wallLim(c.psi);
+    if (Math.abs(c.d) > lim) {
+      const sg = Math.sign(c.d) || 1;
+      c.d = sg * lim;
+      const into = vR * sg;
+      if (into > 0) {
+        if (into > 4) { vT *= 1 - Math.min(0.42, (into - 4) * 0.028); vR = -0.2 * into; }
+        else vR = 0;
+        const yawInto = c.psi * sg;
+        if (yawInto > 0 && into > 1.2) c.psi = wrapAngle(c.psi - sg * Math.min(yawInto, into > 4 ? 0.35 : into * dt * 1.4));
+        if (c.r * sg > 0 && into > 2) c.r = damp(c.r, 0, 4, dt);
+        const cp2 = Math.cos(c.psi), sp2 = Math.sin(c.psi);
+        c.vx = vT * cp2 + vR * sp2; c.vy = -vT * sp2 + vR * cp2;
+        if (into > 1.5) C.events.push({ t: 'wall', c, v: into, side: sg });
+        c.scrape = 0.18; c.hit = Math.max(c.hit, Math.min(1, into / 12));
+      }
+    }
+    const against = Math.abs(c.d) > wallLim(c.psi) - 0.15;
+    const spd = Math.hypot(c.vx, c.vy);
+    // stopped and nose-in (or sideways): steering has no authority at ~0 speed, so ease back onto the asphalt
+    c.pinT = against && spd < 6 && Math.abs(c.psi) > 0.4 ? (c.pinT || 0) + dt : Math.max(0, (c.pinT || 0) - dt * 2);
+    if (c.isPlayer && !c.recover && (c.pinT || 0) > 0.55) c.recover = 1.1;
+    if (c.recover) {
+      const sg = Math.sign(c.d) || 1, asphalt = Track.def.hw * 0.62;
+      if (Math.abs(c.d) > asphalt) c.d -= sg * Math.min(Math.abs(c.d) - asphalt, 9 * dt);
+      c.psi *= Math.max(0, 1 - 2.4 * dt); c.vy *= Math.max(0, 1 - 5 * dt); c.r *= Math.max(0, 1 - 4 * dt);
+      c.recover -= dt;
+      if (c.recover <= 0 || (Math.abs(c.d) <= asphalt + 0.08 && Math.abs(c.psi) < 0.35)) c.recover = 0;
+    }
+    separateFromWall(c);   // yaw just changed, so the hull has to be tested again
+    c.vT = vT;
+  }
   function toTrack(c, dt, f) {
     const cp = Math.cos(c.psi), sp = Math.sin(c.psi);
     let vT = c.vx * cp - c.vy * sp, vR = c.vx * sp + c.vy * cp;
-    const lim = Track.wallD - 1.05;
     const sd = vT / Math.max(0.4, 1 + f.k * c.d);
     c.s = Track.mod(c.s + sd * dt); c.prog += sd * dt; c.d += vR * dt;
     c.psi = wrapAngle(c.psi + (c.r + f.k * sd) * dt);
-    if (Math.abs(c.d) > lim) {              // the wall
-      const sg = Math.sign(c.d); c.d = sg * lim;
-      if (vR * sg > 0) {
-        const hitV = Math.abs(vR); vR = -0.22 * vR; vT *= 1 - Math.min(0.45, hitV * 0.028) - 0.25 * dt;
-        c.psi *= Math.max(0, 1 - 9 * dt) * (hitV > 3 ? 0.55 : 1); c.r *= 0.5;
-        const cp2 = Math.cos(c.psi), sp2 = Math.sin(c.psi); c.vx = vT * cp2 + vR * sp2; c.vy = -vT * sp2 + vR * cp2;
-        if (hitV > 1.5) C.events.push({ t: 'wall', c, v: hitV, side: sg });
-        c.scrape = 0.18; c.hit = Math.max(c.hit, Math.min(1, hitV / 12));
-      }
-    }
-    c.vT = vT;
+    resolveWall(c, dt, vT, vR);
   }
   // ---- the player: throttle, brake, steer, drift (handbrake) and the turbo
   C.stepPlayer = function (c, inp, dt, held) {
@@ -1679,7 +1713,7 @@ const Cars = (() => {
     c.vx = Math.max(0, v + dv * dt); c.vy = 0;
     const vd = clamp((dT - c.d) * 1.5, -(1.2 + v * 0.07), 1.2 + v * 0.07) + (A.push || 0); A.push = damp(A.push || 0, 0, 5, dt);
     const sd = c.vx / Math.max(0.4, 1 + f.k * c.d);
-    c.s = Track.mod(c.s + sd * dt); c.prog += sd * dt; c.d = clamp(c.d + vd * dt, -(Track.wallD - 1.05), Track.wallD - 1.05);
+    c.s = Track.mod(c.s + sd * dt); c.prog += sd * dt; c.d = clamp(c.d + vd * dt, -wallLim(0), wallLim(0));
     c.psi = damp(c.psi, Math.atan2(vd, Math.max(v, 6)), 8, dt); c.vT = c.vx; c.steer = damp(c.steer, clamp(-f.k * 40 + vd * 0.12, -1, 1), 8, dt);
     c.ay = damp(c.ay || 0, -f.k * v * v, 6, dt); c.slip = 0; c.off = Math.abs(c.d) > hw + 1; c.drifting = false;
     engine(c, dt);
@@ -1714,6 +1748,7 @@ const Cars = (() => {
     for (const c of L) {
       c.draft = damp(c.draft, c.draftT, c.draftT > c.draft ? 2.5 : 4, dt);
       if (c.draft > 0.25 && c.vT > 30) c.boost = Math.min(1, c.boost + dt * 0.13 * c.draft);
+      separateFromWall(c);   // a side-by-side shove happens after the wall resolve
     }
   };
   function setVT(c, v) { if (c.isPlayer) { const k = v / (Math.abs(c.vT) > 1 ? c.vT : 1); c.vx *= k; } else c.vx = v; c.vT = v; }
