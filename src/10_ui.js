@@ -14,18 +14,17 @@ const UI = (() => {
     U.app = app; document.documentElement.lang = I18N.lang;
     U.texts();
     $('pauseBtn').addEventListener('click', () => app.pause());
+    const begin = () => { if (U.cur !== 'title' || app.state !== 'title') return; Sound.start(); Sound.beep(660, 0.05, 0.08, 'triangle'); U.setup(false); };
+    $('title').addEventListener('click', begin);
+    $('title').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); begin(); } });
     const r = $('rpm'); for (let i = 0; i < 14; i++) r.appendChild(el('i'));
     Input.bindTouch();
   };
   U.texts = function () {
     $('tA').textContent = T('title'); $('tB2').textContent = T('titleSub'); $('tTag').textContent = T('tagline'); document.title = T('title') + ' · ' + T('titleSub');
+    $('tTap').textContent = T('tapStart');
     $('hLapK').textContent = T('lap').toUpperCase(); $('hUnit').textContent = T('kmh'); $('hTurbo').textContent = T('turbo');
     $('tB').textContent = I18N.lang === 'zh' ? '刹车' : 'BRK'; $('tD').textContent = I18N.lang === 'zh' ? '漂移' : 'DRIFT'; $('tT').textContent = T('turbo');
-    const m = $('mainMenu'); m.innerHTML = '';
-    m.appendChild(btn(T('start'), 'pri', () => U.setup(false)));
-    m.appendChild(btn(T('trial'), '', () => U.setup(true)));
-    m.appendChild(btn(T('help'), '', () => U.help('title')));
-    m.appendChild(btn(T('settings'), '', () => U.settings('title')));
   };
   // ---- 3D garage HUD (Fast & Furious style): live WebGL car + orbit drag, thin chrome overlay
   U.setup = function (trial) {
@@ -61,13 +60,18 @@ const UI = (() => {
       tracks.appendChild(b);
     });
     tr.appendChild(tracks); bottom.appendChild(tr);
+    const chip = (on, label, fn) => { const b = el('button', 'chip' + (on ? ' on' : ''), label); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (on) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', fn); return b; };
+    const mode = el('div', 'gRow'); mode.appendChild(el('label', '', I18N.lang === 'zh' ? '模式' : 'Mode'));
+    mode.appendChild(chip(!U.trial, T('start'), () => { U.trial = false; U.refreshGarage(); }));
+    mode.appendChild(chip(!!U.trial, T('trial'), () => { U.trial = true; U.refreshGarage(); }));
+    bottom.appendChild(mode);
     const row2 = el('div', 'gRow');
     if (!U.trial) {
       row2.appendChild(el('label', '', T('diff')));
-      [0, 1, 2].forEach(v => { const b = el('button', 'chip' + (o.diff === v ? ' on' : ''), T('d' + v)); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (o.diff === v) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', () => { o.diff = v; save(); U.refreshGarage(); }); row2.appendChild(b); });
+      [0, 1, 2].forEach(v => row2.appendChild(chip(o.diff === v, T('d' + v), () => { o.diff = v; save(); U.refreshGarage(); })));
     }
     row2.appendChild(el('label', '', T('laps')));
-    [2, 3, 5].forEach(v => { const b = el('button', 'chip' + (o.laps === v ? ' on' : ''), '' + v); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (o.laps === v) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', () => { o.laps = v; save(); U.refreshGarage(); }); row2.appendChild(b); });
+    [2, 3, 5].forEach(v => row2.appendChild(chip(o.laps === v, '' + v, () => { o.laps = v; save(); U.refreshGarage(); })));
     bottom.appendChild(row2);
     const acts = el('div', 'gActs');
     acts.appendChild(btn(T('go'), 'btn pri', () => U.app.startRace(Object.assign({}, o, { trial: U.trial }))));

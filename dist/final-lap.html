@@ -20,20 +20,22 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #boot .bar { width: min(260px, 50vw); height: 3px; background: var(--hair); overflow: hidden; } #boot .bar i { display: block; height: 100%; width: 40%; background: var(--red); animation: ld 1.1s ease-in-out infinite; }
 @keyframes ld { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 #boot span { font-family: var(--f-d); font-weight: 500; letter-spacing: .3em; font-size: 13px; color: var(--dim); text-transform: uppercase; }
-/* ---- title */
-#title { background: linear-gradient(90deg, rgba(10, 11, 14, .82) 0%, rgba(10, 11, 14, .5) 38%, rgba(10, 11, 14, 0) 68%), linear-gradient(0deg, rgba(10, 11, 14, .55), rgba(10, 11, 14, 0) 40%); }
-#title .col { position: absolute; left: calc(var(--gl) + 4vw); top: 50%; transform: translateY(-50%); max-width: min(560px, 80vw); }
+/* ---- title: brand over the attract reel; click / tap opens the garage */
+#title { cursor: pointer; background: linear-gradient(90deg, rgba(10, 11, 14, .55) 0%, rgba(10, 11, 14, .22) 42%, rgba(10, 11, 14, 0) 72%), linear-gradient(0deg, rgba(10, 11, 14, .45), rgba(10, 11, 14, 0) 38%); }
+#title .col { position: absolute; left: calc(var(--gl) + 4vw); top: 50%; transform: translateY(-50%); max-width: min(560px, 80vw); pointer-events: none; }
 .logo { font-family: var(--f-d); font-weight: 900; font-style: normal; line-height: .86; text-transform: uppercase; transform: skewX(-9deg); transform-origin: left bottom; }
 .logo .a { display: block; font-size: clamp(64px, 17vmin, 150px); letter-spacing: .01em; color: var(--paper); text-shadow: 0 6px 40px rgba(232, 40, 28, .45); }
 .logo .b { display: inline-block; margin-top: .18em; padding: .06em .5em .1em .32em; font-size: clamp(22px, 5.4vmin, 46px); letter-spacing: .14em; background: var(--red); color: #fff; }
 .logo .n { display: inline-block; margin-left: .5em; font-size: clamp(22px, 5.4vmin, 46px); color: var(--amber); letter-spacing: .04em; }
-#title .tag { margin: clamp(18px, 4vmin, 30px) 0 clamp(20px, 5vmin, 40px); font-size: clamp(13px, 2.3vmin, 17px); letter-spacing: .08em; color: var(--dim); max-width: 30em; line-height: 1.6; }
+#title .tag { margin: clamp(18px, 4vmin, 30px) 0 clamp(16px, 3.5vmin, 28px); font-size: clamp(13px, 2.3vmin, 17px); letter-spacing: .08em; color: var(--dim); max-width: 30em; line-height: 1.6; }
+#title .tap { font-family: var(--f-d); font-weight: 700; font-size: clamp(14px, 2.8vmin, 20px); letter-spacing: .28em; text-transform: uppercase; color: var(--paper); opacity: .78; animation: tapPulse 2.2s ease-in-out infinite; }
+@keyframes tapPulse { 0%, 100% { opacity: .45; } 50% { opacity: .95; } }
 .menu { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.2vmin, 10px); }
 .menu button { position: relative; font-family: var(--f-d); font-weight: 700; font-size: clamp(20px, 4.2vmin, 30px); letter-spacing: .12em; text-transform: uppercase; padding: .18em .9em .18em .7em; transform: skewX(-9deg); color: var(--dim); transition: color .15s, background .15s, padding .15s; border-left: 3px solid transparent; }
 .menu button:hover, .menu button:focus-visible, .menu button.pri { color: #fff; border-left-color: var(--red); outline: none; }
 .menu button.pri { background: var(--red); padding-left: 1em; padding-right: 1.3em; }
 .menu button.pri:hover { background: #ff3a2c; padding-left: 1.2em; }
-#title .foot { position: absolute; left: calc(var(--gl) + 4vw); bottom: var(--gb); font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
+#title .foot { position: absolute; left: calc(var(--gl) + 4vw); bottom: var(--gb); font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; pointer-events: none; }
 /* ---- panels: setup, pause, results, help, settings */
 .sheet { background: rgba(10, 11, 14, .78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; }
 .card { width: min(1040px, calc(100vw - var(--gl) - var(--gr))); max-height: calc(100vh - var(--gt) - var(--gb)); overflow: auto; padding: clamp(14px, 3vmin, 30px) clamp(16px, 3.4vmin, 36px); }
@@ -142,11 +144,11 @@ body.touch #hud .spd { right: auto; left: 50%; bottom: calc(var(--gb) + 30px); t
     <button id="pauseBtn" aria-label="pause"><i></i><i></i></button>
   </div>
   <div id="touch"><button id="tL">&#9664;</button><button id="tR">&#9654;</button><button id="tB"></button><button id="tD"></button><button id="tT"></button></div>
-  <div id="title" class="layer">
+  <div id="title" class="layer" role="button" tabindex="0" aria-label="start">
     <div class="col">
       <div class="logo"><span class="a" id="tA"></span><span class="b" id="tB2"></span><span class="n">#7</span></div>
       <p class="tag" id="tTag"></p>
-      <div class="menu" id="mainMenu"></div>
+      <div class="tap" id="tTap"></div>
     </div>
     <div class="foot">One HTML file &middot; every picture and sound made by code</div>
   </div>
@@ -1645,7 +1647,7 @@ const Cars = (() => {
     c.thr = inp.thr; c.brk = inp.brk;
     c.off = Math.abs(c.d) > hw + 1.0;
     const mu = (2.0 + Math.abs(Math.sin(f.bank)) * 4.0) * (c.off ? 0.62 : 1);
-    c.steer = damp(c.steer, inp.steer, Math.abs(inp.steer) > Math.abs(c.steer) ? 7 : 11, dt);
+    c.steer = damp(c.steer, inp.steer, Math.abs(inp.steer) > Math.abs(c.steer) ? 3.8 : 7.5, dt);
     if (held) { engine(c, dt); c.vx = c.vy = c.r = 0; return; }
     const v = c.vx;
     // along
@@ -1659,10 +1661,11 @@ const Cars = (() => {
     if (c.off) a -= v * 0.42;
     if (!c.thr && !c.brk && Math.abs(v) < 0.5) { c.vx = 0; a = 0; }
     // steering: what the geometry gives at low speed, what the tyres give at high speed
+    // kept a notch softer than before — full stick was too twitchy on phone and pad
     c.drifting = inp.drift && v > 14;
-    const rGeo = v * 0.19, rGrip = mu * CAR.g / Math.max(Math.abs(v), 7);
-    const rT = c.steer * Math.min(Math.abs(rGeo), rGrip * (c.drifting ? 1.55 : 1.04)) * Math.sign(v || 1);
-    c.r = damp(c.r, rT, c.drifting ? 5 : 8.5, dt);
+    const rGeo = v * 0.125, rGrip = mu * CAR.g / Math.max(Math.abs(v), 7);
+    const rT = c.steer * Math.min(Math.abs(rGeo), rGrip * (c.drifting ? 1.32 : 0.86)) * Math.sign(v || 1);
+    c.r = damp(c.r, rT, c.drifting ? 4 : 6.2, dt);
     // across: the body turns, the tyres pull the slide back in, up to their limit
     const k = (c.drifting ? 2.0 : 8.5) * (c.off ? 0.6 : 1), cap = mu * CAR.g * (c.drifting ? 0.8 : 1);
     const aLat = clamp(-k * c.vy, -cap, cap);
@@ -1795,7 +1798,7 @@ const Input = (() => {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
       if (!p || !p.connected) continue; const ax = p.axes[0] || 0, b = i => (p.buttons[i] ? p.buttons[i].value : 0);
-      if (Math.abs(ax) > 0.12) s.steer = clamp(s.steer + Math.sign(ax) * Math.pow((Math.abs(ax) - 0.12) / 0.88, 1.4), -1, 1);
+      if (Math.abs(ax) > 0.18) s.steer = clamp(s.steer + Math.sign(ax) * Math.pow((Math.abs(ax) - 0.18) / 0.82, 1.9), -1, 1);
       if (b(14)) s.steer = -1; if (b(15)) s.steer = 1;
       s.thr = Math.max(s.thr, b(7), b(0)); s.brk = Math.max(s.brk, b(6), b(1) * 0); s.drift = s.drift || b(2) > 0.5 || b(1) > 0.5; s.boost = s.boost || b(5) > 0.5 || b(3) > 0.5;
       const edge = (i, name) => { const d = b(i) > 0.5; if (d && !padPrev[i] && I.on[name]) I.on[name](); if (d && !padPrev[i] && I.on.any) I.on.any(); padPrev[i] = d; };
@@ -2144,18 +2147,17 @@ const UI = (() => {
     U.app = app; document.documentElement.lang = I18N.lang;
     U.texts();
     $('pauseBtn').addEventListener('click', () => app.pause());
+    const begin = () => { if (U.cur !== 'title' || app.state !== 'title') return; Sound.start(); Sound.beep(660, 0.05, 0.08, 'triangle'); U.setup(false); };
+    $('title').addEventListener('click', begin);
+    $('title').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); begin(); } });
     const r = $('rpm'); for (let i = 0; i < 14; i++) r.appendChild(el('i'));
     Input.bindTouch();
   };
   U.texts = function () {
     $('tA').textContent = T('title'); $('tB2').textContent = T('titleSub'); $('tTag').textContent = T('tagline'); document.title = T('title') + ' · ' + T('titleSub');
+    $('tTap').textContent = T('tapStart');
     $('hLapK').textContent = T('lap').toUpperCase(); $('hUnit').textContent = T('kmh'); $('hTurbo').textContent = T('turbo');
     $('tB').textContent = I18N.lang === 'zh' ? '刹车' : 'BRK'; $('tD').textContent = I18N.lang === 'zh' ? '漂移' : 'DRIFT'; $('tT').textContent = T('turbo');
-    const m = $('mainMenu'); m.innerHTML = '';
-    m.appendChild(btn(T('start'), 'pri', () => U.setup(false)));
-    m.appendChild(btn(T('trial'), '', () => U.setup(true)));
-    m.appendChild(btn(T('help'), '', () => U.help('title')));
-    m.appendChild(btn(T('settings'), '', () => U.settings('title')));
   };
   // ---- 3D garage HUD (Fast & Furious style): live WebGL car + orbit drag, thin chrome overlay
   U.setup = function (trial) {
@@ -2191,13 +2193,18 @@ const UI = (() => {
       tracks.appendChild(b);
     });
     tr.appendChild(tracks); bottom.appendChild(tr);
+    const chip = (on, label, fn) => { const b = el('button', 'chip' + (on ? ' on' : ''), label); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (on) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', fn); return b; };
+    const mode = el('div', 'gRow'); mode.appendChild(el('label', '', I18N.lang === 'zh' ? '模式' : 'Mode'));
+    mode.appendChild(chip(!U.trial, T('start'), () => { U.trial = false; U.refreshGarage(); }));
+    mode.appendChild(chip(!!U.trial, T('trial'), () => { U.trial = true; U.refreshGarage(); }));
+    bottom.appendChild(mode);
     const row2 = el('div', 'gRow');
     if (!U.trial) {
       row2.appendChild(el('label', '', T('diff')));
-      [0, 1, 2].forEach(v => { const b = el('button', 'chip' + (o.diff === v ? ' on' : ''), T('d' + v)); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (o.diff === v) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', () => { o.diff = v; save(); U.refreshGarage(); }); row2.appendChild(b); });
+      [0, 1, 2].forEach(v => row2.appendChild(chip(o.diff === v, T('d' + v), () => { o.diff = v; save(); U.refreshGarage(); })));
     }
     row2.appendChild(el('label', '', T('laps')));
-    [2, 3, 5].forEach(v => { const b = el('button', 'chip' + (o.laps === v ? ' on' : ''), '' + v); b.style.cssText = 'font-family:var(--f-d);font-weight:700;font-size:14px;letter-spacing:.08em;padding:.3em .85em;border:1px solid var(--hair);background:rgba(10,11,14,.5);color:var(--dim)'; if (o.laps === v) b.style.cssText += ';color:#fff;border-color:var(--red);background:rgba(232,40,28,.45)'; b.addEventListener('click', () => { o.laps = v; save(); U.refreshGarage(); }); row2.appendChild(b); });
+    [2, 3, 5].forEach(v => row2.appendChild(chip(o.laps === v, '' + v, () => { o.laps = v; save(); U.refreshGarage(); })));
     bottom.appendChild(row2);
     const acts = el('div', 'gActs');
     acts.appendChild(btn(T('go'), 'btn pri', () => U.app.startRace(Object.assign({}, o, { trial: U.trial }))));
@@ -2335,20 +2342,20 @@ const App = (() => {
     });
     canvas.addEventListener('pointermove', e => {
       if (A.state !== 'garage' || !garage.dragging) return;
-      garage.yaw -= (e.clientX - garage.lastX) * 0.008;
-      garage.pitch = clamp(garage.pitch + (e.clientY - garage.lastY) * 0.004, -0.05, 0.55);
+      garage.yaw -= (e.clientX - garage.lastX) * 0.005;
+      garage.pitch = clamp(garage.pitch + (e.clientY - garage.lastY) * 0.0025, -0.05, 0.55);
       garage.lastX = e.clientX; garage.lastY = e.clientY;
     });
     const endDrag = e => { if (!garage.dragging) return; garage.dragging = false; garage.auto = true; };
     canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('wheel', e => {
       if (A.state !== 'garage') return; e.preventDefault();
-      garage.dist = clamp(garage.dist + e.deltaY * 0.008, 4.5, 14); garage.auto = true;
+      garage.dist = clamp(garage.dist + e.deltaY * 0.005, 4.5, 14); garage.auto = true;
     }, { passive: false });
     Input.on.pause = () => A.state === 'race' ? A.pause() : A.state === 'pause' ? A.resume() : 0;
     Input.on.cam = () => { if (A.state === 'race') { A.cam = (A.cam + 1) % 3; UI.msg(T('c' + A.cam)); } };
     Input.on.restart = () => { if (A.state === 'race' || A.state === 'results') A.restart(); };
-    Input.on.ok = () => { if (A.state === 'results') A.restart(); };
+    Input.on.ok = () => { if (A.state === 'results') A.restart(); else if (A.state === 'title') UI.setup(false); };
     Input.on.any = () => { };
     const wake = () => { Sound.start(); if (Sound.on && !Music.playing) Music.play(A.state === 'race' ? 1 : 0.2, Music.lead); };
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);

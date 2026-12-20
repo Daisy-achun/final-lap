@@ -27,7 +27,7 @@ const Input = (() => {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
       if (!p || !p.connected) continue; const ax = p.axes[0] || 0, b = i => (p.buttons[i] ? p.buttons[i].value : 0);
-      if (Math.abs(ax) > 0.12) s.steer = clamp(s.steer + Math.sign(ax) * Math.pow((Math.abs(ax) - 0.12) / 0.88, 1.4), -1, 1);
+      if (Math.abs(ax) > 0.18) s.steer = clamp(s.steer + Math.sign(ax) * Math.pow((Math.abs(ax) - 0.18) / 0.82, 1.9), -1, 1);
       if (b(14)) s.steer = -1; if (b(15)) s.steer = 1;
       s.thr = Math.max(s.thr, b(7), b(0)); s.brk = Math.max(s.brk, b(6), b(1) * 0); s.drift = s.drift || b(2) > 0.5 || b(1) > 0.5; s.boost = s.boost || b(5) > 0.5 || b(3) > 0.5;
       const edge = (i, name) => { const d = b(i) > 0.5; if (d && !padPrev[i] && I.on[name]) I.on[name](); if (d && !padPrev[i] && I.on.any) I.on.any(); padPrev[i] = d; };

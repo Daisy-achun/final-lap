@@ -34,20 +34,20 @@ const App = (() => {
     });
     canvas.addEventListener('pointermove', e => {
       if (A.state !== 'garage' || !garage.dragging) return;
-      garage.yaw -= (e.clientX - garage.lastX) * 0.008;
-      garage.pitch = clamp(garage.pitch + (e.clientY - garage.lastY) * 0.004, -0.05, 0.55);
+      garage.yaw -= (e.clientX - garage.lastX) * 0.005;
+      garage.pitch = clamp(garage.pitch + (e.clientY - garage.lastY) * 0.0025, -0.05, 0.55);
       garage.lastX = e.clientX; garage.lastY = e.clientY;
     });
     const endDrag = e => { if (!garage.dragging) return; garage.dragging = false; garage.auto = true; };
     canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('wheel', e => {
       if (A.state !== 'garage') return; e.preventDefault();
-      garage.dist = clamp(garage.dist + e.deltaY * 0.008, 4.5, 14); garage.auto = true;
+      garage.dist = clamp(garage.dist + e.deltaY * 0.005, 4.5, 14); garage.auto = true;
     }, { passive: false });
     Input.on.pause = () => A.state === 'race' ? A.pause() : A.state === 'pause' ? A.resume() : 0;
     Input.on.cam = () => { if (A.state === 'race') { A.cam = (A.cam + 1) % 3; UI.msg(T('c' + A.cam)); } };
     Input.on.restart = () => { if (A.state === 'race' || A.state === 'results') A.restart(); };
-    Input.on.ok = () => { if (A.state === 'results') A.restart(); };
+    Input.on.ok = () => { if (A.state === 'results') A.restart(); else if (A.state === 'title') UI.setup(false); };
     Input.on.any = () => { };
     const wake = () => { Sound.start(); if (Sound.on && !Music.playing) Music.play(A.state === 'race' ? 1 : 0.2, Music.lead); };
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);

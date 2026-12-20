@@ -96,7 +96,7 @@ const Cars = (() => {
     c.thr = inp.thr; c.brk = inp.brk;
     c.off = Math.abs(c.d) > hw + 1.0;
     const mu = (2.0 + Math.abs(Math.sin(f.bank)) * 4.0) * (c.off ? 0.62 : 1);
-    c.steer = damp(c.steer, inp.steer, Math.abs(inp.steer) > Math.abs(c.steer) ? 7 : 11, dt);
+    c.steer = damp(c.steer, inp.steer, Math.abs(inp.steer) > Math.abs(c.steer) ? 3.8 : 7.5, dt);
     if (held) { engine(c, dt); c.vx = c.vy = c.r = 0; return; }
     const v = c.vx;
     // along
@@ -110,10 +110,11 @@ const Cars = (() => {
     if (c.off) a -= v * 0.42;
     if (!c.thr && !c.brk && Math.abs(v) < 0.5) { c.vx = 0; a = 0; }
     // steering: what the geometry gives at low speed, what the tyres give at high speed
+    // kept a notch softer than before — full stick was too twitchy on phone and pad
     c.drifting = inp.drift && v > 14;
-    const rGeo = v * 0.19, rGrip = mu * CAR.g / Math.max(Math.abs(v), 7);
-    const rT = c.steer * Math.min(Math.abs(rGeo), rGrip * (c.drifting ? 1.55 : 1.04)) * Math.sign(v || 1);
-    c.r = damp(c.r, rT, c.drifting ? 5 : 8.5, dt);
+    const rGeo = v * 0.125, rGrip = mu * CAR.g / Math.max(Math.abs(v), 7);
+    const rT = c.steer * Math.min(Math.abs(rGeo), rGrip * (c.drifting ? 1.32 : 0.86)) * Math.sign(v || 1);
+    c.r = damp(c.r, rT, c.drifting ? 4 : 6.2, dt);
     // across: the body turns, the tyres pull the slide back in, up to their limit
     const k = (c.drifting ? 2.0 : 8.5) * (c.off ? 0.6 : 1), cap = mu * CAR.g * (c.drifting ? 0.8 : 1);
     const aLat = clamp(-k * c.vy, -cap, cap);
